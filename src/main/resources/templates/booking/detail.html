@@ -26,7 +26,12 @@
                         <dd class="price total" th:text="${#numbers.formatDecimal(booking.totalPrice, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</dd></div>
                 </dl>
 
-                <th:block th:if="${booking.status.name() == 'PENDING'}">
+                <div class="alert alert-info" th:if="${booking.awaitingTransferCheck}">
+                    Bạn đã báo chuyển khoản lúc
+                    <b th:text="${#temporals.format(booking.transferReportedAt, 'HH:mm dd/MM/yyyy')}"></b>.
+                    Đơn đang chờ quản trị viên xác nhận tiền về, phòng vẫn được giữ cho bạn.
+                </div>
+                <th:block th:if="${booking.status.name() == 'PENDING' and !booking.awaitingTransferCheck}">
                     <div class="alert alert-info">
                         Vui lòng thanh toán trước
                         <b th:text="${#temporals.format(deadline, 'HH:mm dd/MM/yyyy')}">hạn</b>,
@@ -35,6 +40,8 @@
                     <form th:action="@{/payment/create/{id}(id=${booking.id})}" method="post">
                         <button type="submit" class="btn btn-ok btn-lg btn-block"><svg class="ic"><use href="#i-card"/></svg>Thanh toán VNPay</button>
                     </form>
+                    <a class="btn btn-outline btn-lg btn-block" style="margin-top:12px" th:if="${qrEnabled}"
+                       th:href="@{/payment/qr/{id}(id=${booking.id})}">Chuyển khoản bằng mã QR</a>
                     <form th:action="@{/bookings/{id}/cancel(id=${booking.id})}" method="post" style="margin-top:12px"
                           onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn này?')">
                         <button type="submit" class="btn btn-danger btn-block">Hủy đơn</button>
@@ -76,7 +83,10 @@
                             <td th:text="${p.txnRef}"></td>
                             <td th:text="${#temporals.format(p.createdAt, 'dd/MM/yyyy HH:mm')}"></td>
                             <td class="price" th:text="${#numbers.formatDecimal(p.amount, 0, 'POINT', 0, 'COMMA')} + 'đ'"></td>
-                            <td><span th:replace="~{fragments/layout :: paymentStatus(${p.status})}"></span></td>
+                            <td>
+                                <span class="badge badge-pending" th:if="${p.method == 'QR' and p.status.name() == 'PENDING'}">Chờ xác nhận</span>
+                                <th:block th:unless="${p.method == 'QR' and p.status.name() == 'PENDING'}"><span th:replace="~{fragments/layout :: paymentStatus(${p.status})}"></span></th:block>
+                            </td>
                         </tr>
                         </tbody>
                     </table>

@@ -63,7 +63,8 @@
                 <td class="price"><span th:text="${#numbers.formatDecimal(p.amount, 0, 'POINT', 0, 'COMMA')}">0</span>đ</td>
                 <td th:text="${p.bankCode} ?: '—'"></td>
                 <td>
-                    <span th:replace="~{fragments/layout :: paymentStatus(${p.status})}"></span>
+                    <span class="badge badge-pending" th:if="${p.method == 'QR' and p.status.name() == 'PENDING'}">Chờ xác nhận</span>
+                    <th:block th:unless="${p.method == 'QR' and p.status.name() == 'PENDING'}"><span th:replace="~{fragments/layout :: paymentStatus(${p.status})}"></span></th:block>
                     <div class="field-error"
                          th:if="${p.status.name() == 'SUCCESS' and p.booking.note != null and #strings.contains(p.booking.note, 'CẦN HOÀN TIỀN')}">
                         Đơn có khoản cần hoàn tiền

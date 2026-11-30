@@ -41,6 +41,35 @@
         </div>
     </div>
 
+    <th:block th:if="${!#lists.isEmpty(transfers)}">
+        <h3 class="table-title">Chuyển khoản chờ xác nhận <span class="badge badge-pending" th:text="${#lists.size(transfers)}">0</span></h3>
+        <p class="muted small">Chỉ xác nhận sau khi thấy đúng số tiền và nội dung trong tài khoản ngân hàng.</p>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Nội dung CK</th><th>Khách</th><th>Homestay / Phòng</th><th>Số tiền</th><th>Báo lúc</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="p : ${transfers}">
+                    <td><b th:text="'STAYGO ' + ${p.booking.id}">STAYGO 1</b></td>
+                    <td th:text="${p.booking.user.fullName}">Khách</td>
+                    <td th:text="${p.booking.room.homestay.name} + ' - ' + ${p.booking.room.name}"></td>
+                    <td class="price" th:text="${#numbers.formatDecimal(p.amount, 0, 'POINT', 0, 'COMMA')} + 'đ'"></td>
+                    <td th:text="${#temporals.format(p.createdAt, 'dd/MM/yyyy HH:mm')}"></td>
+                    <td>
+                        <form th:action="@{/admin/transfers/{id}/confirm(id=${p.id})}" method="post"
+                              onsubmit="return confirm('Bạn đã thấy tiền về tài khoản?')">
+                            <button type="submit" class="btn btn-sm btn-ok">Đã nhận tiền</button>
+                        </form>
+                        <form th:action="@{/admin/transfers/{id}/reject(id=${p.id})}" method="post"
+                              onsubmit="return confirm('Không nhận được tiền và hủy đơn này?')">
+                            <button type="submit" class="btn btn-sm btn-danger">Không nhận được</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
+
     <div class="tabs">
         <a href="#users">Người dùng</a>
         <a href="#homestays">Homestay</a>
@@ -122,7 +151,8 @@
                     <div class="muted" style="font-size:.8rem" th:if="${!#strings.isEmpty(b.note)}" th:text="${b.note}"></div>
                 </td>
                 <td>
-                    <form th:if="${b.status.name() == 'PENDING' or b.status.name() == 'PAID'}"
+                    <span class="muted small" th:if="${b.awaitingTransferCheck}">Chờ xác nhận chuyển khoản</span>
+                    <form th:if="${(b.status.name() == 'PENDING' or b.status.name() == 'PAID') and !b.awaitingTransferCheck}"
                           th:action="@{/admin/bookings/{id}/status(id=${b.id})}" method="post" style="display:flex;gap:6px">
                         <select name="status" style="width:auto">
                             <option th:each="s : ${statuses}" th:if="${b.status.canChangeTo(s)}"

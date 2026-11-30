@@ -43,6 +43,9 @@ public class Payment {
     @Column(length = 30)
     private String bankCode;
 
+    @Column(length = 10)
+    private String method; // "QR" = chuyển khoản QR; null = VNPay
+
     private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime paidAt;
 }

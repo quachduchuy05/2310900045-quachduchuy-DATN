@@ -1,5 +1,6 @@
 package com.quachduchuy.repository;
 
+import com.quachduchuy.entity.PaymentStatus;
 import com.quachduchuy.entity.Booking;
 import com.quachduchuy.entity.User;
 import java.util.List;
@@ -30,6 +31,16 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     @Query(WITH_DETAILS + " ORDER BY p.createdAt DESC")
     List<Payment> findAllWithDetails();
+
+    @Query(WITH_DETAILS + " WHERE p.method = :method AND p.status = :status ORDER BY p.createdAt")
+    List<Payment> findByMethodAndStatus(@Param("method") String method, @Param("status") PaymentStatus status);
+
+    @Query("SELECT p.booking.id FROM Payment p WHERE p.id = :id")
+    Optional<Long> findBookingId(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Payment p WHERE p.id = :id")
+    Optional<Payment> findByIdForUpdate(@Param("id") Long id);
 
     List<Payment> findByBookingOrderByCreatedAtDesc(Booking booking);
 
