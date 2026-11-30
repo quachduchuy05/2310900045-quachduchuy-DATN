@@ -1,5 +1,7 @@
 package com.quachduchuy.controller;
 
+import com.quachduchuy.service.CityNames;
+import java.util.ArrayList;
 import com.quachduchuy.service.ReviewSummaryService;
 import org.springframework.web.bind.annotation.RequestMapping;
 import com.quachduchuy.dto.SearchForm;
@@ -22,7 +24,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /** Các trang công khai: trang chủ, tìm kiếm, chi tiết homestay. */
 @Controller
@@ -40,10 +41,21 @@ public class HomeController {
         // Trình chiếu đầu trang: chỉ những homestay đã có phòng để đặt
         model.addAttribute("slides", homestays.stream().filter(h -> h.getMinPrice() != null).limit(5).toList());
         // Mỗi điểm đến lấy các homestay của thành phố đó (ảnh đại diện + số lượng)
-        model.addAttribute("destinations", homestays.stream()
-                .collect(Collectors.groupingBy(Homestay::getCity, LinkedHashMap::new, Collectors.toList())));
+        model.addAttribute("destinations", groupByCity(homestays));
         model.addAttribute("cities", homestayService.findAllCities());
         return "index";
+    }
+
+    /** Gộp homestay theo thành phố, bỏ qua khác biệt chữ hoa, thường và khoảng trắng. */
+    private Map<String, List<Homestay>> groupByCity(List<Homestay> homestays) {
+        Map<String, String> names = new HashMap<>();
+        Map<String, List<Homestay>> groups = new LinkedHashMap<>();
+        for (Homestay h : homestays) {
+            String name = CityNames.normalize(h.getCity());
+            String key = names.computeIfAbsent(name.toLowerCase(), k -> name);
+            groups.computeIfAbsent(key, k -> new ArrayList<>()).add(h);
+        }
+        return groups;
     }
 
     @GetMapping("/homestays")

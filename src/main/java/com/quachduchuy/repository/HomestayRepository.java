@@ -1,5 +1,6 @@
 package com.quachduchuy.repository;
 
+import com.quachduchuy.entity.Role;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.transaction.annotation.Transactional;
 import com.quachduchuy.entity.BookingStatus;
@@ -18,7 +19,7 @@ public interface HomestayRepository extends JpaRepository<Homestay, Long> {
 
     List<Homestay> findByHost(User host);
 
-    List<Homestay> findByActiveTrueAndHostEnabledTrueOrderByCreatedAtDesc();
+    List<Homestay> findByActiveTrueAndHostEnabledTrueAndHostRoleNotOrderByCreatedAtDesc(Role excludedRole);
 
     /**
      * Tìm theo từ khóa và bộ lọc phòng. Khi filterRooms = true, homestay phải còn ít nhất một phòng
@@ -26,7 +27,7 @@ public interface HomestayRepository extends JpaRepository<Homestay, Long> {
      */
     @Query("""
             SELECT h FROM Homestay h
-            WHERE h.active = true AND h.host.enabled = true
+            WHERE h.active = true AND h.host.enabled = true AND h.host.role <> com.quachduchuy.entity.Role.USER
               AND (LOWER(h.city) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(h.name) LIKE LOWER(CONCAT('%', :keyword, '%')))
               AND (:filterRooms = false OR EXISTS (
@@ -54,6 +55,6 @@ public interface HomestayRepository extends JpaRepository<Homestay, Long> {
     void saveReviewSummary(@Param("id") Long id, @Param("summary") String summary, @Param("key") String key);
 
     /** Danh sách thành phố không trùng lặp (để hiện gợi ý ở ô tìm kiếm). */
-    @Query("SELECT DISTINCT h.city FROM Homestay h WHERE h.active = true AND h.host.enabled = true ORDER BY h.city")
+    @Query("SELECT DISTINCT h.city FROM Homestay h WHERE h.active = true AND h.host.enabled = true AND h.host.role <> com.quachduchuy.entity.Role.USER ORDER BY h.city")
     List<String> findAllCities();
 }

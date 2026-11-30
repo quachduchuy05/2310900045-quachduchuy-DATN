@@ -60,9 +60,9 @@ public class Homestay {
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    /** Đang nhận khách: homestay không bị ẩn và tài khoản chủ nhà không bị khóa. */
+    /** Đang nhận khách: homestay không bị ẩn, chủ nhà không bị khóa và vẫn còn quyền chủ nhà. */
     public boolean isOpen() {
-        return active && host.isEnabled();
+        return active && host.isEnabled() && host.getRole() != Role.USER;
     }
 
     /** Điểm trung bình (0 nếu chưa có đánh giá). */

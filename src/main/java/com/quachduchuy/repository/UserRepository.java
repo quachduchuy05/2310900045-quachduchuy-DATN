@@ -1,5 +1,6 @@
 package com.quachduchuy.repository;
 
+import java.util.List;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -14,6 +15,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    List<User> findByHostRequestedAtIsNotNullOrderByHostRequestedAt();
 
     Optional<User> findByGoogleId(String googleId);
 

@@ -36,6 +36,8 @@ flowchart LR
         UC13(["Quản lý người dùng"])
         UC14(["Ẩn homestay, xóa đánh giá"])
         UC15(["Xác nhận chuyển khoản"])
+        UC16(["Duyệt yêu cầu làm chủ nhà"])
+        UC17(["Xin làm chủ nhà"])
     end
 
     G --- UC1
@@ -55,6 +57,8 @@ flowchart LR
     A --- UC13
     A --- UC14
     A --- UC15
+    A --- UC16
+    U --- UC17
 ```
 
 ## 2. Mô hình dữ liệu (ERD)
@@ -83,6 +87,7 @@ erDiagram
         bit enabled
         varchar google_id UK
         bit google_only
+        datetime host_requested_at
         datetime created_at
     }
     homestays {

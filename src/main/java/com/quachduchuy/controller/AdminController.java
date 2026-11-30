@@ -40,6 +40,7 @@ public class AdminController {
         model.addAttribute("roles", Role.values());
         model.addAttribute("statuses", BookingStatus.values());
         model.addAttribute("transfers", paymentService.pendingTransfers());
+        model.addAttribute("hostRequests", userService.pendingHostRequests());
         return "admin/dashboard";
     }
 
@@ -70,6 +71,20 @@ public class AdminController {
         Long homestayId = reviewService.delete(id);
         redirect.addFlashAttribute("success", "Đã xóa đánh giá");
         return "redirect:/homestays/" + homestayId;
+    }
+
+    @PostMapping("/host-requests/{userId}/approve")
+    public String approveHost(@PathVariable Long userId, RedirectAttributes redirect) {
+        userService.resolveHostRequest(userId, true);
+        redirect.addFlashAttribute("success", "Đã duyệt tài khoản #" + userId + " làm chủ nhà");
+        return "redirect:/admin";
+    }
+
+    @PostMapping("/host-requests/{userId}/reject")
+    public String rejectHost(@PathVariable Long userId, RedirectAttributes redirect) {
+        userService.resolveHostRequest(userId, false);
+        redirect.addFlashAttribute("success", "Đã từ chối yêu cầu của tài khoản #" + userId);
+        return "redirect:/admin";
     }
 
     @PostMapping("/transfers/{paymentId}/confirm")

@@ -1,5 +1,6 @@
 package com.quachduchuy.service;
 
+import java.time.LocalDateTime;
 import com.quachduchuy.dto.PasswordForm;
 import com.quachduchuy.dto.ProfileForm;
 import com.quachduchuy.dto.RegisterForm;
@@ -23,7 +24,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
-    /** Đăng ký tài khoản mới (USER hoặc HOST). */
+    /** Đăng ký tài khoản mới. Muốn làm chủ nhà thì vẫn là USER cho tới khi Admin duyệt. */
     @Transactional
     public User register(RegisterForm form) {
         if (!form.getPassword().equals(form.getConfirmPassword())) {
@@ -39,7 +40,10 @@ public class UserService {
         user.setEmail(email);
         user.setPhone(form.getPhone());
         user.setPassword(passwordEncoder.encode(form.getPassword()));
-        user.setRole(form.isRegisterAsHost() ? Role.HOST : Role.USER);
+        user.setRole(Role.USER);
+        if (form.isRegisterAsHost()) {
+            user.setHostRequestedAt(LocalDateTime.now());
+        }
         return userRepository.save(user);
     }
 
@@ -105,5 +109,36 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản"));
         user.setRole(role);
+        user.setHostRequestedAt(null); // Admin đã quyết định vai trò
+    }
+
+    // ---------------- Yêu cầu làm chủ nhà ----------------
+
+    /** Khách xin làm chủ nhà từ trang hồ sơ. */
+    @Transactional
+    public void requestHost(User currentUser) {
+        User user = userRepository.findById(currentUser.getId())
+                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản"));
+        if (user.getRole() != Role.USER || user.getHostRequestedAt() != null) {
+            throw new BusinessException("Bạn đã là chủ nhà hoặc đã gửi yêu cầu");
+        }
+        user.setHostRequestedAt(LocalDateTime.now());
+    }
+
+    public List<User> pendingHostRequests() {
+        return userRepository.findByHostRequestedAtIsNotNullOrderByHostRequestedAt();
+    }
+
+    @Transactional
+    public void resolveHostRequest(Long userId, boolean approved) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản"));
+        if (user.getRole() != Role.USER || user.getHostRequestedAt() == null) {
+            throw new BusinessException("Yêu cầu này không còn chờ duyệt");
+        }
+        if (approved) {
+            user.setRole(Role.HOST);
+        }
+        user.setHostRequestedAt(null);
     }
 }

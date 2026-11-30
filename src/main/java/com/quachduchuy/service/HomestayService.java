@@ -1,5 +1,7 @@
 package com.quachduchuy.service;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.quachduchuy.dto.SearchForm;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -38,7 +40,7 @@ public class HomestayService {
 
     /** Homestay đang hoạt động, mới nhất trước (trang chủ). */
     public List<Homestay> findLatest() {
-        return homestayRepository.findByActiveTrueAndHostEnabledTrueOrderByCreatedAtDesc();
+        return homestayRepository.findByActiveTrueAndHostEnabledTrueAndHostRoleNotOrderByCreatedAtDesc(Role.USER);
     }
 
     /** Tìm kiếm nâng cao: từ khóa, ngày còn trống, số khách, giá tối đa, sắp xếp. */
@@ -77,8 +79,20 @@ public class HomestayService {
         return found;
     }
 
+    /** Danh sách thành phố đã chuẩn hóa, không trùng nhau dù dữ liệu cũ viết khác kiểu chữ. */
     public List<String> findAllCities() {
-        return homestayRepository.findAllCities();
+        Map<String, String> unique = new LinkedHashMap<>();
+        for (String city : homestayRepository.findAllCities()) {
+            String name = CityNames.normalize(city);
+            unique.putIfAbsent(name.toLowerCase(), name);
+        }
+        return List.copyOf(unique.values());
+    }
+
+    /** Chuẩn hóa tên và dùng lại cách viết đã có trên website nếu chỉ khác chữ hoa, thường. */
+    private String canonicalCity(String input) {
+        String name = CityNames.normalize(input);
+        return findAllCities().stream().filter(name::equalsIgnoreCase).findFirst().orElse(name);
     }
 
     public Homestay getActiveHomestay(Long id) {
@@ -214,7 +228,7 @@ public class HomestayService {
 
     private void copyForm(HomestayForm f, Homestay h) {
         h.setName(f.getName());
-        h.setCity(f.getCity());
+        h.setCity(canonicalCity(f.getCity()));
         h.setAddress(f.getAddress());
         h.setDescription(f.getDescription());
         h.setImageUrl(f.getImageUrl());

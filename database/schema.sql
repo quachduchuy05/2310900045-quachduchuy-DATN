@@ -93,6 +93,7 @@
         enabled bit not null,
         google_only bit,
         created_at datetime(6),
+        host_requested_at datetime(6),
         id bigint not null auto_increment,
         phone varchar(20),
         google_id varchar(64),

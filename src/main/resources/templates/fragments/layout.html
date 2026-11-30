@@ -118,7 +118,8 @@
             <h4>Tài khoản</h4>
             <a th:href="@{/bookings}">Đơn đặt phòng</a>
             <a th:href="@{/payments}">Lịch sử thanh toán</a>
-            <a th:href="@{/register}">Trở thành chủ nhà</a>
+            <a sec:authorize="isAnonymous()" th:href="@{/register}">Trở thành chủ nhà</a>
+            <a sec:authorize="hasRole('USER')" th:href="@{/profile}">Trở thành chủ nhà</a>
         </div>
     </div>
     <div class="legal">© Staygo - Đồ án website đặt phòng homestay.</div>

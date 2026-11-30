@@ -68,6 +68,13 @@ public class ProfileController {
         return "profile";
     }
 
+    @PostMapping("/host-request")
+    public String requestHost(Principal principal, RedirectAttributes redirect) {
+        userService.requestHost(userService.getCurrentUser(principal));
+        redirect.addFlashAttribute("success", "Đã gửi yêu cầu làm chủ nhà, vui lòng chờ duyệt");
+        return "redirect:/profile";
+    }
+
     /** Bắt đầu liên kết Google cho tài khoản đang đăng nhập. */
     @PostMapping("/google")
     public String linkGoogle(Principal principal, HttpSession session) {
