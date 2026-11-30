@@ -1,0 +1,245 @@
+# Sơ đồ hệ thống Staygo
+
+Sơ đồ viết bằng Mermaid, hiển thị trực tiếp trên GitHub.
+
+1. [Use case](#1-use-case)
+2. [Mô hình dữ liệu (ERD)](#2-mô-hình-dữ-liệu-erd)
+3. [Trạng thái đơn đặt phòng](#3-trạng-thái-đơn-đặt-phòng)
+4. [Đặt phòng và thanh toán VNPay](#4-đặt-phòng-và-thanh-toán-vnpay)
+5. [Chuyển khoản mã QR](#5-chuyển-khoản-mã-qr)
+6. [Tìm phòng bằng câu nói](#6-tìm-phòng-bằng-câu-nói)
+
+## 1. Use case
+
+Khách đã đăng nhập làm được mọi việc của khách vãng lai. Admin vào được cả khu vực chủ nhà.
+
+```mermaid
+flowchart LR
+    G(["Khách vãng lai"])
+    U(["Khách (USER)"])
+    H(["Chủ nhà (HOST)"])
+    A(["Quản trị (ADMIN)"])
+
+    subgraph Staygo
+        UC1(["Tìm và xem homestay"])
+        UC2(["Tìm bằng câu nói"])
+        UC3(["Đăng ký, đăng nhập"])
+        UC4(["Đặt phòng"])
+        UC5(["Thanh toán VNPay hoặc QR"])
+        UC6(["Quản lý đơn của tôi"])
+        UC7(["Đánh giá homestay"])
+        UC8(["Lập lịch trình bằng AI"])
+        UC9(["Quản lý hồ sơ"])
+        UC10(["Quản lý homestay, phòng, giá"])
+        UC11(["Cập nhật đơn của homestay"])
+        UC12(["Xem doanh thu, giao dịch"])
+        UC13(["Quản lý người dùng"])
+        UC14(["Ẩn homestay, xóa đánh giá"])
+        UC15(["Xác nhận chuyển khoản"])
+    end
+
+    G --- UC1
+    G --- UC2
+    G --- UC3
+    U --- UC4
+    U --- UC5
+    U --- UC6
+    U --- UC7
+    U --- UC8
+    U --- UC9
+    H --- UC10
+    H --- UC11
+    H --- UC12
+    A --- UC11
+    A --- UC12
+    A --- UC13
+    A --- UC14
+    A --- UC15
+```
+
+## 2. Mô hình dữ liệu (ERD)
+
+Chi tiết kiểu dữ liệu và ràng buộc: [database/schema.sql](../database/schema.sql).
+
+```mermaid
+erDiagram
+    users ||--o{ homestays : "làm chủ"
+    users ||--o{ bookings : "đặt"
+    users ||--o{ reviews : "viết"
+    users ||--o{ trip_plans : "lưu"
+    homestays ||--o{ rooms : "có"
+    homestays ||--o{ reviews : "nhận"
+    rooms ||--o{ bookings : "được đặt"
+    bookings ||--o{ payments : "thanh toán"
+    bookings ||--o| reviews : "được đánh giá"
+
+    users {
+        bigint id PK
+        varchar email UK
+        varchar password
+        varchar full_name
+        varchar phone
+        enum role
+        bit enabled
+        varchar google_id UK
+        bit google_only
+        datetime created_at
+    }
+    homestays {
+        bigint id PK
+        bigint host_id FK
+        varchar name
+        varchar city
+        varchar address
+        text description
+        varchar image_url
+        varchar amenities
+        bit active
+        varchar review_summary
+        varchar review_summary_key
+        datetime created_at
+    }
+    rooms {
+        bigint id PK
+        bigint homestay_id FK
+        varchar name
+        decimal price_per_night
+        int capacity
+        text description
+        varchar image_url
+        bit available
+    }
+    bookings {
+        bigint id PK
+        bigint user_id FK
+        bigint room_id FK
+        date check_in
+        date check_out
+        int guests
+        decimal total_price
+        enum status
+        varchar note
+        datetime transfer_reported_at
+        datetime created_at
+    }
+    payments {
+        bigint id PK
+        bigint booking_id FK
+        varchar txn_ref UK
+        decimal amount
+        enum status
+        varchar method
+        varchar vnp_transaction_no
+        varchar response_code
+        varchar bank_code
+        datetime created_at
+        datetime paid_at
+    }
+    reviews {
+        bigint id PK
+        bigint booking_id FK
+        bigint user_id FK
+        bigint homestay_id FK
+        int rating
+        varchar comment
+        datetime created_at
+    }
+    trip_plans {
+        bigint id PK
+        bigint user_id FK
+        varchar destination
+        int days
+        decimal budget
+        varchar interests
+        text content
+        datetime created_at
+    }
+```
+
+## 3. Trạng thái đơn đặt phòng
+
+Đơn ở trạng thái `PENDING`, `PAID` và `COMPLETED` đều giữ lịch phòng.
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING : Khách xác nhận đặt
+    PENDING --> PAID : VNPay thành công hoặc Admin xác nhận tiền
+    PENDING --> CANCELLED : Khách, chủ nhà hoặc Admin hủy
+    PENDING --> CANCELLED : Quá hạn thanh toán (trừ đơn đã báo chuyển khoản)
+    PAID --> COMPLETED : Chủ nhà hoặc Admin (từ ngày nhận phòng)
+    PAID --> COMPLETED : Tự động sau ngày trả phòng
+    PAID --> CANCELLED : Chủ nhà hoặc Admin hủy, ghi chú cần hoàn tiền
+    CANCELLED --> PAID : Tiền VNPay đến muộn và phòng còn trống
+    COMPLETED --> [*]
+    CANCELLED --> [*]
+```
+
+## 4. Đặt phòng và thanh toán VNPay
+
+```mermaid
+sequenceDiagram
+    actor K as Khách
+    participant W as Staygo
+    participant DB as CSDL
+    participant V as VNPay
+
+    K->>W: Chọn phòng, ngày, số khách
+    W-->>K: Trang xác nhận (số đêm, tổng tiền)
+    K->>W: Xác nhận đặt
+    W->>DB: Khóa người dùng và phòng, kiểm tra trùng lịch
+    alt Phòng còn trống
+        W->>DB: Tạo đơn PENDING
+        K->>W: Thanh toán VNPay
+        W->>DB: Tạo giao dịch PENDING
+        W-->>K: Chuyển sang VNPay (URL có chữ ký)
+        K->>V: Thanh toán
+        V->>W: IPN (máy chủ gọi máy chủ)
+        V-->>K: Chuyển về Return URL
+        K->>W: Kết quả kèm chữ ký
+        W->>W: Kiểm tra chữ ký và số tiền
+        W->>DB: Giao dịch SUCCESS, đơn PAID (chỉ xử lý một lần)
+    else Đã có người đặt
+        W-->>K: Báo phòng đã kín
+    end
+```
+
+Khi chưa cấu hình VNPay, bước chuyển sang VNPay được thay bằng cổng thanh toán giả lập trong website.
+
+## 5. Chuyển khoản mã QR
+
+```mermaid
+sequenceDiagram
+    actor K as Khách
+    actor A as Quản trị
+    participant W as Staygo
+    participant B as Ngân hàng
+
+    K->>W: Chọn "Chuyển khoản bằng mã QR"
+    W-->>K: Mã QR (số tiền, nội dung STAYGO + số đơn)
+    K->>B: Quét mã và chuyển tiền
+    K->>W: Bấm "Tôi đã chuyển khoản"
+    W->>W: Giữ đơn, tạo giao dịch chờ xác nhận
+    A->>B: Kiểm tra sao kê
+    alt Đã nhận tiền
+        A->>W: Xác nhận
+        W->>W: Giao dịch SUCCESS, đơn PAID
+    else Không nhận được
+        A->>W: Từ chối
+        W->>W: Giao dịch FAILED, đơn CANCELLED
+    end
+```
+
+## 6. Tìm phòng bằng câu nói
+
+```mermaid
+flowchart TD
+    Q["Câu tìm kiếm của người dùng"] --> C{"Có khóa Gemini và còn lượt?"}
+    C -- Có --> M["Che email, số điện thoại"] --> AI["Gemini trả về JSON"]
+    AI --> V{"JSON hợp lệ?"}
+    V -- Có --> F["Kiểm tra từng giá trị, tạo bộ lọc"]
+    V -- Không --> R["Bộ quy tắc dự phòng"]
+    C -- Không --> R
+    F --> S["Tìm kiếm trong CSDL"]
+    R --> S
+    S --> KQ["Kết quả và bộ lọc để người dùng chỉnh"]
+```

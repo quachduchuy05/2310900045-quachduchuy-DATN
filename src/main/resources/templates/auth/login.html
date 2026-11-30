@@ -37,7 +37,7 @@
             </form>
             <div th:replace="~{fragments/layout :: googleButton}"></div>
             <p class="center muted">Chưa có tài khoản? <a th:href="@{/register}"><b>Đăng ký ngay</b></a></p>
-            <div class="demo-box">
+            <div class="demo-box" th:if="${demoData}">
                 Tài khoản demo (mật khẩu 123456)<br>
                 admin@staygo.vn · host@staygo.vn · user@staygo.vn
             </div>
