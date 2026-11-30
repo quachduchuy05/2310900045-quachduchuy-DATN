@@ -1,5 +1,9 @@
 package com.quachduchuy.controller;
 
+import com.quachduchuy.config.VietQrSettings;
+import com.quachduchuy.entity.Booking;
+import com.quachduchuy.service.BookingService;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.quachduchuy.entity.Payment;
 import com.quachduchuy.exception.BusinessException;
 import com.quachduchuy.exception.PaymentException;
@@ -26,6 +30,8 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final VnPayService vnPayService;
     private final UserService userService;
+    private final BookingService bookingService;
+    private final VietQrSettings vietQrSettings;
 
     /** Bước 1: khách bấm "Thanh toán VNPay" → chuyển sang trang VNPay. */
     @PostMapping("/create/{bookingId}")
@@ -63,6 +69,27 @@ public class PaymentController {
             log.error("Xử lý IPN thất bại", e);
             return Map.of("RspCode", "99", "Message", "Unknown error");
         }
+    }
+
+    // ===================== CHUYỂN KHOẢN QR =====================
+
+    @GetMapping("/qr/{bookingId}")
+    public String qr(@PathVariable Long bookingId, Principal principal, Model model) {
+        Booking booking = paymentService.getBookingForTransfer(userService.getCurrentUser(principal), bookingId);
+        String content = paymentService.transferContent(booking);
+        model.addAttribute("booking", booking);
+        model.addAttribute("account", vietQrSettings);
+        model.addAttribute("content", content);
+        model.addAttribute("deadline", bookingService.paymentDeadline(booking));
+        model.addAttribute("qrUrl", vietQrSettings.imageUrl(booking.getTotalPrice(), content));
+        return "payment/qr";
+    }
+
+    @PostMapping("/qr/{bookingId}/reported")
+    public String transferReported(@PathVariable Long bookingId, Principal principal, RedirectAttributes redirect) {
+        paymentService.reportTransfer(userService.getCurrentUser(principal), bookingId);
+        redirect.addFlashAttribute("success", "Đã ghi nhận. Đơn sẽ được xác nhận khi tiền về tài khoản.");
+        return "redirect:/bookings/" + bookingId;
     }
 
     // ===================== CỔNG GIẢ LẬP (chỉ khi chưa có key VNPay) =====================

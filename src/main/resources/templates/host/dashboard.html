@@ -83,6 +83,7 @@
                 <td><span th:text="${#numbers.formatDecimal(b.totalPrice, 0, 'POINT', 0, 'COMMA')}"></span>đ</td>
                 <td>
                     <span th:replace="~{fragments/layout :: bookingStatus(${b.status})}"></span>
+                    <div class="muted small" th:if="${b.awaitingTransferCheck}">Chờ xác nhận chuyển khoản</div>
                     <div class="muted" style="font-size:.8rem" th:if="${!#strings.isEmpty(b.note)}" th:text="${b.note}"></div>
                 </td>
                 <td>
@@ -90,7 +91,7 @@
                         <input type="hidden" name="status" value="COMPLETED">
                         <button type="submit" class="btn btn-sm btn-ok">Khách đã ở xong</button>
                     </form>
-                    <form th:if="${b.status.name() == 'PENDING' or b.status.name() == 'PAID'}"
+                    <form th:if="${(b.status.name() == 'PENDING' or b.status.name() == 'PAID') and !b.awaitingTransferCheck}"
                           th:action="@{/host/bookings/{id}/status(id=${b.id})}" method="post"
                           onsubmit="return confirm('Hủy đơn này?')">
                         <input type="hidden" name="status" value="CANCELLED">

@@ -421,3 +421,6 @@ details.history summary { cursor: pointer; font-weight: 600; color: var(--ink); 
 .price-row form { display: flex; align-items: center; gap: 8px; }
 .price-row input[type=number] { width: 140px; min-height: 40px; padding: 6px 12px; }
 .price-row + p { margin-top: 12px; }
+
+/* ---------- Chuyển khoản QR ---------- */
+.qr-img { display: block; width: 100%; max-width: 380px; min-height: 300px; margin: 0 auto 14px; border-radius: 12px; }

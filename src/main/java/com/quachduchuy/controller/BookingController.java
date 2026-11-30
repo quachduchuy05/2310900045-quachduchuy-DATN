@@ -1,5 +1,6 @@
 package com.quachduchuy.controller;
 
+import com.quachduchuy.config.VietQrSettings;
 import com.quachduchuy.service.PaymentService;
 import com.quachduchuy.dto.ReviewForm;
 import com.quachduchuy.service.ReviewService;
@@ -31,6 +32,7 @@ public class BookingController {
     private final UserService userService;
     private final ReviewService reviewService;
     private final PaymentService paymentService;
+    private final VietQrSettings vietQrSettings;
 
     /** Danh sách đơn của tôi. */
     @GetMapping
@@ -92,6 +94,7 @@ public class BookingController {
         Booking booking = bookingService.getOwnedBooking(userService.getCurrentUser(principal), id);
         model.addAttribute("booking", booking);
         model.addAttribute("payments", paymentService.historyOfBooking(booking));
+        model.addAttribute("qrEnabled", vietQrSettings.isConfigured());
         model.addAttribute("deadline", bookingService.paymentDeadline(booking));
         model.addAttribute("review", reviewService.findByBooking(booking));
         model.addAttribute("canReview", reviewService.canReview(booking));

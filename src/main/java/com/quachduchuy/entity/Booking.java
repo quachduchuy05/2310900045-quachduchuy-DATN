@@ -51,7 +51,15 @@ public class Booking {
     @Column(length = 500)
     private String note;
 
+    /** Lúc khách báo đã chuyển khoản QR; khác null thì đơn không tự hủy mà chờ Admin xác nhận. */
+    private LocalDateTime transferReportedAt;
+
     private LocalDateTime createdAt = LocalDateTime.now();
+
+    /** Đang chờ Admin kiểm tra tiền chuyển khoản. */
+    public boolean isAwaitingTransferCheck() {
+        return status == BookingStatus.PENDING && transferReportedAt != null;
+    }
 
     /** Số đêm lưu trú. */
     public long getNights() {

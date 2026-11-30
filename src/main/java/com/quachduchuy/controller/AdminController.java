@@ -1,5 +1,6 @@
 package com.quachduchuy.controller;
 
+import com.quachduchuy.service.PaymentService;
 import com.quachduchuy.service.ReviewService;
 import com.quachduchuy.entity.BookingStatus;
 import com.quachduchuy.entity.Role;
@@ -24,6 +25,7 @@ public class AdminController {
     private final HomestayService homestayService;
     private final BookingService bookingService;
     private final ReviewService reviewService;
+    private final PaymentService paymentService;
 
     @GetMapping
     public String dashboard(Model model) {
@@ -37,6 +39,7 @@ public class AdminController {
         model.addAttribute("bookings", bookingService.findAll());
         model.addAttribute("roles", Role.values());
         model.addAttribute("statuses", BookingStatus.values());
+        model.addAttribute("transfers", paymentService.pendingTransfers());
         return "admin/dashboard";
     }
 
@@ -67,6 +70,20 @@ public class AdminController {
         Long homestayId = reviewService.delete(id);
         redirect.addFlashAttribute("success", "Đã xóa đánh giá");
         return "redirect:/homestays/" + homestayId;
+    }
+
+    @PostMapping("/transfers/{paymentId}/confirm")
+    public String confirmTransfer(@PathVariable Long paymentId, RedirectAttributes redirect) {
+        paymentService.resolveTransfer(paymentId, true);
+        redirect.addFlashAttribute("success", "Đã xác nhận nhận được tiền");
+        return "redirect:/admin";
+    }
+
+    @PostMapping("/transfers/{paymentId}/reject")
+    public String rejectTransfer(@PathVariable Long paymentId, RedirectAttributes redirect) {
+        paymentService.resolveTransfer(paymentId, false);
+        redirect.addFlashAttribute("success", "Đã hủy đơn vì không nhận được tiền");
+        return "redirect:/admin";
     }
 
     @PostMapping("/bookings/{id}/status")

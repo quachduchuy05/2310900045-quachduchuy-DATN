@@ -196,6 +196,9 @@ public class BookingService {
         if (b.getStatus() != BookingStatus.PENDING) {
             throw new BusinessException("Chỉ hủy được đơn đang chờ thanh toán. Đơn đã thanh toán vui lòng liên hệ chủ nhà.");
         }
+        if (b.isAwaitingTransferCheck()) {
+            throw new BusinessException("Bạn đã báo chuyển khoản, đơn đang chờ xác nhận nên không tự hủy được");
+        }
         b.setStatus(BookingStatus.CANCELLED);
     }
 
@@ -206,6 +209,9 @@ public class BookingService {
         boolean isOwnerHost = b.getRoom().getHomestay().getHost().getId().equals(manager.getId());
         if (!isOwnerHost && manager.getRole() != Role.ADMIN) {
             throw new BusinessException("Bạn không có quyền với đơn này");
+        }
+        if (b.isAwaitingTransferCheck()) {
+            throw new BusinessException("Đơn đang chờ Admin xác nhận chuyển khoản, hãy xử lý ở mục chuyển khoản chờ xác nhận");
         }
         if (!b.getStatus().canChangeTo(newStatus)) {
             throw new BusinessException("Không thể chuyển đơn từ " + b.getStatus() + " sang " + newStatus);
@@ -237,7 +243,8 @@ public class BookingService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void cancelExpiredBookings() {
         LocalDateTime deadline = LocalDateTime.now().minusMinutes(pendingExpireMinutes);
-        List<Booking> expired = bookingRepository.findByStatusAndCreatedAtBefore(BookingStatus.PENDING, deadline);
+        List<Booking> expired = bookingRepository.findByStatusAndCreatedAtBeforeAndTransferReportedAtIsNull(
+                BookingStatus.PENDING, deadline);
         for (Booking b : expired) {
             b.setStatus(BookingStatus.CANCELLED);
             b.setNote(appendNote(b.getNote(), "Tự hủy do quá hạn thanh toán"));

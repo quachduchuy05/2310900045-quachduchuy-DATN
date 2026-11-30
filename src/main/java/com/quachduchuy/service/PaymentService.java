@@ -1,5 +1,6 @@
 package com.quachduchuy.service;
 
+import com.quachduchuy.config.VietQrSettings;
 import com.quachduchuy.entity.*;
 import com.quachduchuy.exception.BusinessException;
 import com.quachduchuy.exception.PaymentException;
@@ -21,9 +22,12 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PaymentService {
 
+    private static final String METHOD_QR = "QR";
+
     private final PaymentRepository paymentRepository;
     private final BookingService bookingService;
     private final VnPayService vnPayService;
+    private final VietQrSettings vietQrSettings;
 
     /**
      * Tạo bản ghi Payment và trả về URL để chuyển khách đi thanh toán.
@@ -34,6 +38,9 @@ public class PaymentService {
         Booking booking = bookingService.getOwnedBooking(user, bookingId);
         if (booking.getStatus() != BookingStatus.PENDING) {
             throw new BusinessException("Đơn này không ở trạng thái chờ thanh toán");
+        }
+        if (booking.isAwaitingTransferCheck()) {
+            throw new BusinessException("Đơn đang chờ xác nhận chuyển khoản, không cần thanh toán thêm");
         }
         if (LocalDateTime.now().isAfter(bookingService.paymentDeadline(booking))) {
             throw new BusinessException("Đơn đã quá hạn thanh toán, vui lòng đặt lại");
@@ -137,6 +144,86 @@ public class PaymentService {
     private void requireRefund(Booking booking, String reason) {
         booking.setNote(bookingService.appendNote(booking.getNote(), reason));
         log.warn("Booking {}: {}", booking.getId(), reason);
+    }
+
+    // ===================== CHUYỂN KHOẢN QR =====================
+
+    /** Nội dung chuyển khoản để Admin đối chiếu với sao kê. */
+    public String transferContent(Booking booking) {
+        return "STAYGO " + booking.getId();
+    }
+
+    /** Đơn của khách, còn được phép thanh toán bằng QR. */
+    @Transactional(readOnly = true)
+    public Booking getBookingForTransfer(User user, Long bookingId) {
+        Booking booking = bookingService.getOwnedBooking(user, bookingId);
+        checkCanTransfer(booking);
+        booking.getRoom().getName(); // nạp sẵn cho giao diện
+        return booking;
+    }
+
+    /** Khách báo đã chuyển khoản: giữ đơn và tạo giao dịch chờ Admin xác nhận. Bấm lại không tạo thêm. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void reportTransfer(User user, Long bookingId) {
+        bookingService.lockBooking(bookingId);
+        Booking booking = bookingService.getOwnedBooking(user, bookingId);
+        if (booking.isAwaitingTransferCheck()) {
+            return;
+        }
+        checkCanTransfer(booking);
+        booking.setTransferReportedAt(LocalDateTime.now());
+
+        Payment payment = new Payment();
+        payment.setBooking(booking);
+        payment.setAmount(booking.getTotalPrice());
+        payment.setMethod(METHOD_QR);
+        payment.setBankCode("QR " + vietQrSettings.getBank());
+        payment.setTxnRef("QR_" + booking.getId() + "_" + System.currentTimeMillis());
+        paymentRepository.save(payment);
+    }
+
+    private void checkCanTransfer(Booking booking) {
+        if (!vietQrSettings.isConfigured()) {
+            throw new BusinessException("Website chưa bật thanh toán chuyển khoản QR");
+        }
+        if (booking.getStatus() != BookingStatus.PENDING) {
+            throw new BusinessException("Đơn này không ở trạng thái chờ thanh toán");
+        }
+        if (booking.isAwaitingTransferCheck()) {
+            throw new BusinessException("Bạn đã báo chuyển khoản, vui lòng chờ xác nhận");
+        }
+        if (LocalDateTime.now().isAfter(bookingService.paymentDeadline(booking))) {
+            throw new BusinessException("Đơn đã quá hạn thanh toán, vui lòng đặt lại");
+        }
+        if (!booking.getRoom().getHomestay().isOpen()) {
+            throw new BusinessException("Homestay này đang tạm ngưng nhận thanh toán");
+        }
+    }
+
+    public List<Payment> pendingTransfers() {
+        return paymentRepository.findByMethodAndStatus(METHOD_QR, PaymentStatus.PENDING);
+    }
+
+    /** Admin đã kiểm tra tài khoản: received = true nếu tiền đã về, false thì hủy đơn. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void resolveTransfer(Long paymentId, boolean received) {
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy giao dịch"));
+        if (!METHOD_QR.equals(payment.getMethod()) || payment.getStatus() != PaymentStatus.PENDING) {
+            throw new BusinessException("Giao dịch này không còn chờ xác nhận");
+        }
+        Booking booking = bookingService.lockBooking(payment.getBooking().getId());
+        if (received) {
+            payment.setStatus(PaymentStatus.SUCCESS);
+            payment.setPaidAt(LocalDateTime.now());
+            confirmBooking(booking);
+        } else {
+            payment.setStatus(PaymentStatus.FAILED);
+            if (booking.isAwaitingTransferCheck()) {
+                booking.setStatus(BookingStatus.CANCELLED);
+                booking.setNote(bookingService.appendNote(booking.getNote(), "Không nhận được tiền chuyển khoản"));
+            }
+        }
     }
 
     // ---- Lịch sử thanh toán ----

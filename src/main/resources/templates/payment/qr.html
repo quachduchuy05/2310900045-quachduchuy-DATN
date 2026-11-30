@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Chuyển khoản QR')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <a class="back-link" th:href="@{/bookings/{id}(id=${booking.id})}"><svg class="ic"><use href="#i-back"/></svg>Đơn đặt phòng</a>
+    <div class="steps"><span class="on">1. Chọn phòng</span><span class="on">2. Xác nhận</span><span class="on">3. Thanh toán</span></div>
+    <h1>Chuyển khoản bằng mã QR</h1>
+
+    <div class="checkout">
+        <section class="card center">
+            <img class="qr-img" th:src="${qrUrl}" alt="Mã QR chuyển khoản" referrerpolicy="no-referrer">
+            <p class="muted small">Mở ứng dụng ngân hàng, chọn quét mã QR. Số tiền và nội dung đã được điền sẵn.</p>
+        </section>
+
+        <aside class="card">
+            <dl class="lines">
+                <div><dt>Ngân hàng</dt><dd th:text="${account.bank}">MB</dd></div>
+                <div><dt>Số tài khoản</dt><dd th:text="${account.accountNumber}">0000</dd></div>
+                <div><dt>Chủ tài khoản</dt><dd th:text="${account.accountName}">TEN</dd></div>
+                <div><dt>Nội dung</dt><dd th:text="${content}">STAYGO 1</dd></div>
+                <div class="grand"><dt>Số tiền</dt>
+                    <dd class="price total" th:text="${#numbers.formatDecimal(booking.totalPrice, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</dd></div>
+            </dl>
+            <div class="alert alert-info">
+                Giữ đúng <b>nội dung chuyển khoản</b>. Hãy chuyển trước
+                <b th:text="${#temporals.format(deadline, 'HH:mm dd/MM/yyyy')}">hạn</b> rồi bấm nút bên dưới.
+                Đơn được xác nhận sau khi quản trị viên thấy tiền về tài khoản.
+            </div>
+            <form th:action="@{/payment/qr/{id}/reported(id=${booking.id})}" method="post"
+                  onsubmit="return confirm('Bạn đã chuyển khoản xong?')">
+                <button type="submit" class="btn btn-ok btn-lg btn-block"><svg class="ic"><use href="#i-check"/></svg>Tôi đã chuyển khoản</button>
+            </form>
+        </aside>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
