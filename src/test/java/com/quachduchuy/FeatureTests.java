@@ -174,6 +174,38 @@ class FeatureTests {
     }
 
     @Test
+    void hostChangesRoomPriceFromHomestayPage() throws Exception {
+        Booking before = book(60, 61);
+        java.math.BigDecimal original = room.getPricePerNight();
+        String url = "/host/rooms/" + room.getId() + "/price";
+        try {
+            mvc.perform(get("/host/homestays/" + homestayId + "/edit").with(host()))
+                    .andExpect(content().string(containsString(url)));
+            mvc.perform(post(url).with(host()).with(csrf()).param("price", "777000"))
+                    .andExpect(redirectedUrl("/host/homestays/" + homestayId + "/edit"))
+                    .andExpect(flash().attributeExists("success"));
+            assertThat(roomRepository.findById(room.getId()).orElseThrow().getPricePerNight())
+                    .isEqualByComparingTo("777000");
+            // đơn đã đặt giữ nguyên giá
+            assertThat(bookingRepository.findById(before.getId()).orElseThrow().getTotalPrice())
+                    .isEqualByComparingTo(original);
+
+            for (String bad : new String[]{"5000", "1000000000", "20000.5", ""}) {
+                mvc.perform(post(url).with(host()).with(csrf()).param("price", bad))
+                        .andExpect(flash().attributeExists("error"));
+            }
+            mvc.perform(post(url).with(guest()).with(csrf()).param("price", "20000"))
+                    .andExpect(status().isForbidden());
+            assertThat(roomRepository.findById(room.getId()).orElseThrow().getPricePerNight())
+                    .isEqualByComparingTo("777000");
+        } finally {
+            Room r = roomRepository.findById(room.getId()).orElseThrow();
+            r.setPricePerNight(original);
+            roomRepository.save(r);
+        }
+    }
+
+    @Test
     void userUpdatesProfileAndPassword() throws Exception {
         mvc.perform(get("/profile").with(guest())).andExpect(status().isOk());
         mvc.perform(post("/profile").with(guest()).with(csrf()).param("fullName", "Tên Mới").param("phone", "0911222333"))

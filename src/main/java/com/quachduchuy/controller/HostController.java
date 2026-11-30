@@ -81,17 +81,35 @@ public class HostController {
         Homestay h = homestayService.getOwnedHomestay(userService.getCurrentUser(principal), id);
         model.addAttribute("form", homestayService.toForm(h));
         model.addAttribute("homestayId", id);
+        model.addAttribute("rooms", homestayService.getRooms(h));
         return "host/homestay-form";
+    }
+
+    /** Đổi nhanh giá một phòng ngay trên trang sửa homestay. */
+    @PostMapping("/rooms/{roomId}/price")
+    public String updatePrice(@PathVariable Long roomId, @RequestParam(required = false) BigDecimal price,
+                              Principal principal, RedirectAttributes redirect) {
+        User user = userService.getCurrentUser(principal);
+        Long homestayId = homestayService.getOwnedRoom(user, roomId).getHomestay().getId();
+        try {
+            homestayService.updateRoomPrice(user, roomId, price);
+            redirect.addFlashAttribute("success", "Đã cập nhật giá phòng");
+        } catch (BusinessException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/host/homestays/" + homestayId + "/edit";
     }
 
     @PostMapping("/homestays/{id}/edit")
     public String updateHomestay(@PathVariable Long id, @Valid @ModelAttribute("form") HomestayForm form,
                                  BindingResult result, Principal principal, Model model,
                                  RedirectAttributes redirect) {
-        homestayService.getOwnedHomestay(userService.getCurrentUser(principal), id); // kiểm tra quyền trước khi lưu ảnh
+        // kiểm tra quyền trước khi lưu ảnh
+        Homestay owned = homestayService.getOwnedHomestay(userService.getCurrentUser(principal), id);
         storeImage(form.getImageFile(), form::setImageUrl, result);
         if (result.hasErrors()) {
             model.addAttribute("homestayId", id);
+            model.addAttribute("rooms", homestayService.getRooms(owned));
             return "host/homestay-form";
         }
         homestayService.updateHomestay(userService.getCurrentUser(principal), id, form);
