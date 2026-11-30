@@ -17,6 +17,7 @@
             <h1>Chào mừng trở lại</h1>
             <p class="muted">Đăng nhập để tiếp tục đặt phòng.</p>
             <div th:replace="~{fragments/layout :: flash}"></div>
+            <div class="alert alert-info" th:if="${param.expired}">Phiên làm việc đã hết hạn. Mời bạn đăng nhập lại.</div>
             <div class="alert alert-error" th:if="${param.error}">Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.</div>
             <div class="alert alert-error" th:if="${param.google != null}" th:switch="${param.google[0]}">
                 <span th:case="'exists'">Email này đã đăng ký bằng mật khẩu. Hãy đăng nhập bằng mật khẩu, rồi vào Hồ sơ để liên kết Google.</span>

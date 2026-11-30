@@ -1,5 +1,6 @@
 package com.quachduchuy.controller;
 
+import org.springframework.web.bind.annotation.RequestMapping;
 import com.quachduchuy.dto.SearchForm;
 import com.quachduchuy.exception.BusinessException;
 import jakarta.validation.Valid;
@@ -75,7 +76,19 @@ public class HomeController {
         return "homestay/detail";
     }
 
-    @GetMapping("/error/403")
+    @GetMapping("/error/too-large")
+    public String uploadTooLarge(Model model) {
+        model.addAttribute("message", "Ảnh tải lên quá lớn (tối đa 5MB)");
+        return "error/business";
+    }
+
+    @GetMapping("/error/expired")
+    public String sessionExpired() {
+        return "error/expired";
+    }
+
+    // Nhận mọi phương thức: khi gửi form bị từ chối, yêu cầu POST được chuyển tiếp tới đây
+    @RequestMapping("/error/403")
     public String accessDenied() {
         return "error/403";
     }

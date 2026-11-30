@@ -39,6 +39,10 @@ public class PaymentService {
             throw new BusinessException("Đơn đã quá hạn thanh toán, vui lòng đặt lại");
         }
 
+        if (!booking.getRoom().getHomestay().isOpen()) {
+            throw new BusinessException("Homestay này đang tạm ngưng nhận thanh toán");
+        }
+
         Payment payment = new Payment();
         payment.setBooking(booking);
         payment.setAmount(booking.getTotalPrice());

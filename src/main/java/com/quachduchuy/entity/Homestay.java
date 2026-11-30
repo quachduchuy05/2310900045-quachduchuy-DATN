@@ -54,6 +54,11 @@ public class Homestay {
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    /** Đang nhận khách: homestay không bị ẩn và tài khoản chủ nhà không bị khóa. */
+    public boolean isOpen() {
+        return active && host.isEnabled();
+    }
+
     /** Điểm trung bình (0 nếu chưa có đánh giá). */
     public double getAverageRating() {
         return reviews.stream().mapToInt(Review::getRating).average().orElse(0);

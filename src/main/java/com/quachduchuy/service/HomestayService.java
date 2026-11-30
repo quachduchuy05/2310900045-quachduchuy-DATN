@@ -34,7 +34,7 @@ public class HomestayService {
 
     /** Homestay đang hoạt động, mới nhất trước (trang chủ). */
     public List<Homestay> findLatest() {
-        return homestayRepository.findByActiveTrueOrderByCreatedAtDesc();
+        return homestayRepository.findByActiveTrueAndHostEnabledTrueOrderByCreatedAtDesc();
     }
 
     /** Tìm kiếm nâng cao: từ khóa, ngày còn trống, số khách, giá tối đa, sắp xếp. */
@@ -79,7 +79,7 @@ public class HomestayService {
 
     public Homestay getActiveHomestay(Long id) {
         Homestay h = getHomestay(id);
-        if (!h.isActive()) {
+        if (!h.isOpen()) {
             throw new BusinessException("Homestay này tạm thời không hoạt động");
         }
         return h;
