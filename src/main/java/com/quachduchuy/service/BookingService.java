@@ -1,5 +1,6 @@
 package com.quachduchuy.service;
 
+import com.quachduchuy.repository.UserRepository;
 import com.quachduchuy.dto.BookingForm;
 import com.quachduchuy.entity.*;
 import com.quachduchuy.exception.BusinessException;
@@ -33,23 +34,38 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class BookingService {
 
-    /** Các trạng thái được coi là "đang giữ phòng". */
-    public static final Set<BookingStatus> ACTIVE_STATUSES = Set.of(BookingStatus.PENDING, BookingStatus.PAID);
+    /**
+     * Các trạng thái được coi là "đang giữ phòng". Gồm cả COMPLETED vì chủ nhà có thể đánh dấu
+     * hoàn tất trước ngày trả phòng, khi đó các đêm còn lại không được cho người khác đặt.
+     */
+    public static final Set<BookingStatus> ACTIVE_STATUSES =
+            Set.of(BookingStatus.PENDING, BookingStatus.PAID, BookingStatus.COMPLETED);
 
     private static final int MAX_NIGHTS = 30;
     private static final int MAX_NOTE_LENGTH = 500;
 
     private final BookingRepository bookingRepository;
     private final RoomRepository roomRepository;
+    private final UserRepository userRepository;
 
     @Value("${booking.pending-expire-minutes:15}")
     private int pendingExpireMinutes;
+
+    @Value("${booking.max-pending-per-user:3}")
+    private int maxPendingPerUser;
 
     // READ_COMMITTED: sau khi giành được khóa phải nhìn thấy đơn mà giao dịch trước vừa ghi
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Booking createBooking(User user, BookingForm form) {
         // ---- Bước 1: kiểm tra dữ liệu ngày ----
         long nights = checkDates(form);
+
+        // Chặn một người giữ quá nhiều phòng mà chưa trả tiền (khóa người dùng trước để đếm chính xác)
+        userRepository.findByIdForUpdate(user.getId());
+        if (bookingRepository.countByUserAndStatus(user, BookingStatus.PENDING) >= maxPendingPerUser) {
+            throw new BusinessException("Bạn đang có " + maxPendingPerUser
+                    + " đơn chờ thanh toán. Hãy thanh toán hoặc hủy bớt trước khi đặt thêm.");
+        }
 
         // ---- Bước 2: lấy phòng và KHÓA lại cho tới hết transaction ----
         Room room = lockRoom(form.getRoomId());
@@ -109,7 +125,7 @@ public class BookingService {
     }
 
     private void checkRoom(Room room, BookingForm form) {
-        if (!room.isAvailable() || !room.getHomestay().isActive()) {
+        if (!room.isAvailable() || !room.getHomestay().isOpen()) {
             throw new BusinessException("Phòng này hiện không nhận khách");
         }
         if (form.getGuests() > room.getCapacity()) {
@@ -200,6 +216,11 @@ public class BookingService {
         }
         if (newStatus == BookingStatus.COMPLETED && LocalDate.now().isBefore(b.getCheckIn())) {
             throw new BusinessException("Khách chưa tới ngày nhận phòng nên chưa thể hoàn tất đơn");
+        }
+        if (b.getStatus() == BookingStatus.PAID && newStatus == BookingStatus.CANCELLED) {
+            String canceller = manager.getRole() == Role.ADMIN ? "Admin" : "Chủ nhà";
+            b.setNote(appendNote(b.getNote(), canceller + " hủy đơn đã thanh toán - CẦN HOÀN TIỀN"));
+            log.warn("Booking {} đã thanh toán bị hủy, cần hoàn {}", b.getId(), b.getTotalPrice());
         }
         b.setStatus(newStatus);
     }

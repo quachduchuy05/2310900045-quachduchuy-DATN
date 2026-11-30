@@ -78,6 +78,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<Booking> findByStatusAndCheckOutBefore(BookingStatus status, LocalDate date);
 
+    long countByUserAndStatus(User user, BookingStatus status);
+
     long countByStatus(BookingStatus status);
 
     @Query("SELECT COALESCE(SUM(b.totalPrice), 0) FROM Booking b WHERE b.status IN :statuses")
