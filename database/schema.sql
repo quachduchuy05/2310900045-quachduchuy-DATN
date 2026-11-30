@@ -25,10 +25,12 @@
 
     create table homestays (
         active bit not null,
+        approval_requested_at datetime(6),
         created_at datetime(6),
         host_id bigint not null,
         id bigint not null auto_increment,
         review_summary_key varchar(60),
+        rejection_reason varchar(300),
         city varchar(100) not null,
         name varchar(150) not null,
         amenities varchar(500),

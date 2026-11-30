@@ -41,6 +41,7 @@ public class AdminController {
         model.addAttribute("statuses", BookingStatus.values());
         model.addAttribute("transfers", paymentService.pendingTransfers());
         model.addAttribute("hostRequests", userService.pendingHostRequests());
+        model.addAttribute("pendingHomestays", homestayService.findPendingApproval());
         return "admin/dashboard";
     }
 
@@ -64,6 +65,20 @@ public class AdminController {
         homestayService.toggleActive(id);
         redirect.addFlashAttribute("success", "Đã đổi trạng thái homestay #" + id);
         return "redirect:/admin#homestays";
+    }
+
+    @PostMapping("/homestays/{id}/approve")
+    public String approveHomestay(@PathVariable Long id, RedirectAttributes redirect) {
+        homestayService.approve(id);
+        redirect.addFlashAttribute("success", "Đã duyệt bài đăng homestay #" + id);
+        return "redirect:/admin";
+    }
+
+    @PostMapping("/homestays/{id}/reject")
+    public String rejectHomestay(@PathVariable Long id, @RequestParam String reason, RedirectAttributes redirect) {
+        homestayService.reject(id, reason);
+        redirect.addFlashAttribute("success", "Đã từ chối bài đăng homestay #" + id);
+        return "redirect:/admin";
     }
 
     @PostMapping("/reviews/{id}/delete")

@@ -5,6 +5,7 @@ import java.util.Map;
 import com.quachduchuy.dto.SearchForm;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import com.quachduchuy.dto.HomestayForm;
@@ -33,6 +34,8 @@ public class HomestayService {
     private static final BigDecimal MIN_PRICE = new BigDecimal("10000");
     private static final BigDecimal MAX_PRICE = new BigDecimal("999999999");
 
+    private static final int MAX_REASON_LENGTH = 300; // cùng độ dài cột rejection_reason
+
     private final HomestayRepository homestayRepository;
     private final RoomRepository roomRepository;
 
@@ -40,7 +43,7 @@ public class HomestayService {
 
     /** Homestay đang hoạt động, mới nhất trước (trang chủ). */
     public List<Homestay> findLatest() {
-        return homestayRepository.findByActiveTrueAndHostEnabledTrueAndHostRoleNotOrderByCreatedAtDesc(Role.USER);
+        return homestayRepository.findOpen();
     }
 
     /** Tìm kiếm nâng cao: từ khóa, ngày còn trống, số khách, giá tối đa, sắp xếp. */
@@ -95,9 +98,16 @@ public class HomestayService {
         return findAllCities().stream().filter(name::equalsIgnoreCase).findFirst().orElse(name);
     }
 
-    public Homestay getActiveHomestay(Long id) {
+    /**
+     * Homestay để xem trang chi tiết. Bài chưa được duyệt chỉ chủ bài và Admin xem trước được.
+     *
+     * @param viewer người đang xem, null nếu chưa đăng nhập
+     */
+    public Homestay getViewableHomestay(Long id, User viewer) {
         Homestay h = getHomestay(id);
-        if (!h.isOpen()) {
+        boolean preview = !h.isApproved() && viewer != null
+                && (viewer.getRole() == Role.ADMIN || h.getHost().getId().equals(viewer.getId()));
+        if (!h.isOpen() && !preview) {
             throw new BusinessException("Homestay này tạm thời không hoạt động");
         }
         return h;
@@ -128,13 +138,24 @@ public class HomestayService {
         Homestay h = new Homestay();
         h.setHost(host);
         copyForm(form, h);
+        if (host.getRole() != Role.ADMIN) {
+            h.setApprovalRequestedAt(LocalDateTime.now());
+        }
         return homestayRepository.save(h);
     }
 
+    /** @return true nếu bài từng bị từ chối và lần sửa này gửi nó đi duyệt lại */
     @Transactional
-    public void updateHomestay(User currentUser, Long id, HomestayForm form) {
+    public boolean updateHomestay(User currentUser, Long id, HomestayForm form) {
         Homestay h = getOwnedHomestay(currentUser, id);
         copyForm(form, h);
+        // chỉ chủ bài sửa mới tính là gửi lại
+        boolean resubmitted = h.isRejected() && h.getHost().getId().equals(currentUser.getId());
+        if (resubmitted) {
+            h.setRejectionReason(null);
+            h.setApprovalRequestedAt(LocalDateTime.now());
+        }
+        return resubmitted;
     }
 
     @Transactional
@@ -200,6 +221,36 @@ public class HomestayService {
     public void toggleActive(Long id) {
         Homestay h = getHomestay(id);
         h.setActive(!h.isActive());
+    }
+
+    // ---------------- Duyệt bài đăng ----------------
+
+    public List<Homestay> findPendingApproval() {
+        return homestayRepository.findByApprovalRequestedAtIsNotNullOrderByApprovalRequestedAt();
+    }
+
+    @Transactional
+    public void approve(Long id) {
+        getPendingHomestay(id).setApprovalRequestedAt(null);
+    }
+
+    @Transactional
+    public void reject(Long id, String reason) {
+        String text = reason == null ? "" : reason.strip();
+        if (text.isEmpty() || text.length() > MAX_REASON_LENGTH) {
+            throw new BusinessException("Hãy nhập lý do từ chối, tối đa " + MAX_REASON_LENGTH + " ký tự");
+        }
+        Homestay h = getPendingHomestay(id);
+        h.setApprovalRequestedAt(null);
+        h.setRejectionReason(text);
+    }
+
+    private Homestay getPendingHomestay(Long id) {
+        Homestay h = getHomestay(id);
+        if (!h.isPendingApproval()) {
+            throw new BusinessException("Bài đăng này không còn chờ duyệt");
+        }
+        return h;
     }
 
     // ===================== CHUYỂN DỮ LIỆU FORM ↔ ENTITY =====================

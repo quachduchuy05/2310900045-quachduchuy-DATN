@@ -8,6 +8,7 @@ Sơ đồ viết bằng Mermaid, hiển thị trực tiếp trên GitHub.
 4. [Đặt phòng và thanh toán VNPay](#4-đặt-phòng-và-thanh-toán-vnpay)
 5. [Chuyển khoản mã QR](#5-chuyển-khoản-mã-qr)
 6. [Tìm phòng bằng câu nói](#6-tìm-phòng-bằng-câu-nói)
+7. [Duyệt bài đăng homestay](#7-duyệt-bài-đăng-homestay)
 
 ## 1. Use case
 
@@ -38,6 +39,7 @@ flowchart LR
         UC15(["Xác nhận chuyển khoản"])
         UC16(["Duyệt yêu cầu làm chủ nhà"])
         UC17(["Xin làm chủ nhà"])
+        UC18(["Duyệt bài đăng homestay"])
     end
 
     G --- UC1
@@ -59,6 +61,7 @@ flowchart LR
     A --- UC15
     A --- UC16
     U --- UC17
+    A --- UC18
 ```
 
 ## 2. Mô hình dữ liệu (ERD)
@@ -102,6 +105,8 @@ erDiagram
         bit active
         varchar review_summary
         varchar review_summary_key
+        datetime approval_requested_at
+        varchar rejection_reason
         datetime created_at
     }
     rooms {
@@ -247,4 +252,20 @@ flowchart TD
     F --> S["Tìm kiếm trong CSDL"]
     R --> S
     S --> KQ["Kết quả và bộ lọc để người dùng chỉnh"]
+```
+
+## 7. Duyệt bài đăng homestay
+
+Chỉ bài **đã duyệt** mới hiển thị cho khách và đặt được. Chủ bài và Admin xem trước được bài chưa duyệt. Homestay do Admin tạo không cần duyệt.
+
+```mermaid
+stateDiagram-v2
+    state "Chờ duyệt" as P
+    state "Đã duyệt" as A
+    state "Bị từ chối" as R
+    [*] --> P : Chủ nhà đăng bài
+    P --> A : Admin duyệt
+    P --> R : Admin từ chối, ghi lý do
+    R --> P : Chủ nhà sửa và gửi lại
+    A --> A : Sửa nội dung, phòng, giá (không cần duyệt lại)
 ```

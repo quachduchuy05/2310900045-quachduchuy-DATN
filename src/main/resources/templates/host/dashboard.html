@@ -50,8 +50,15 @@
                 <td th:text="${h.city}">Thành phố</td>
                 <td th:text="${#lists.size(h.rooms)}">0</td>
                 <td>
-                    <span class="badge badge-paid" th:if="${h.active}">Đang hoạt động</span>
-                    <span class="badge badge-cancelled" th:unless="${h.active}">Bị ẩn</span>
+                    <span class="badge badge-pending" th:if="${h.pendingApproval}">Chờ duyệt</span>
+                    <th:block th:if="${h.rejected}">
+                        <span class="badge badge-cancelled">Bị từ chối</span>
+                        <div class="muted small" th:text="'Lý do: ' + ${h.rejectionReason}"></div>
+                    </th:block>
+                    <th:block th:if="${h.approved}">
+                        <span class="badge badge-paid" th:if="${h.active}">Đang hoạt động</span>
+                        <span class="badge badge-cancelled" th:unless="${h.active}">Bị ẩn</span>
+                    </th:block>
                 </td>
                 <td>
                     <a class="btn btn-sm btn-outline" th:href="@{/host/homestays/{id}/rooms(id=${h.id})}">Phòng</a>

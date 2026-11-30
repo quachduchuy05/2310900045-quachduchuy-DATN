@@ -72,7 +72,9 @@ public class HostController {
             return "host/homestay-form";
         }
         Homestay h = homestayService.createHomestay(userService.getCurrentUser(principal), form);
-        redirect.addFlashAttribute("success", "Đã tạo homestay. Hãy thêm phòng cho homestay này.");
+        redirect.addFlashAttribute("success", h.isPendingApproval()
+                ? "Đã gửi bài đăng, khách sẽ thấy sau khi quản trị viên duyệt. Hãy thêm phòng cho homestay này."
+                : "Đã tạo homestay. Hãy thêm phòng cho homestay này.");
         return "redirect:/host/homestays/" + h.getId() + "/rooms";
     }
 
@@ -81,6 +83,7 @@ public class HostController {
         Homestay h = homestayService.getOwnedHomestay(userService.getCurrentUser(principal), id);
         model.addAttribute("form", homestayService.toForm(h));
         model.addAttribute("homestayId", id);
+        model.addAttribute("homestay", h);
         model.addAttribute("rooms", homestayService.getRooms(h));
         return "host/homestay-form";
     }
@@ -109,11 +112,13 @@ public class HostController {
         storeImage(form.getImageFile(), form::setImageUrl, result);
         if (result.hasErrors()) {
             model.addAttribute("homestayId", id);
+            model.addAttribute("homestay", owned);
             model.addAttribute("rooms", homestayService.getRooms(owned));
             return "host/homestay-form";
         }
-        homestayService.updateHomestay(userService.getCurrentUser(principal), id, form);
-        redirect.addFlashAttribute("success", "Đã cập nhật homestay");
+        boolean resubmitted = homestayService.updateHomestay(userService.getCurrentUser(principal), id, form);
+        redirect.addFlashAttribute("success",
+                resubmitted ? "Đã cập nhật và gửi duyệt lại" : "Đã cập nhật homestay");
         return "redirect:/host";
     }
 

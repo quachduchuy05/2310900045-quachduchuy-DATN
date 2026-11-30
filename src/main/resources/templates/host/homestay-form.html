@@ -8,6 +8,16 @@
         <div th:replace="~{fragments/layout :: flash}"></div>
     </div>
 
+    <th:block th:if="${homestay != null}">
+        <div class="form-medium alert alert-info" th:if="${homestay.pendingApproval}">
+            Bài đăng đang chờ quản trị viên duyệt nên khách chưa nhìn thấy.
+        </div>
+        <div class="form-medium alert alert-error" th:if="${homestay.rejected}">
+            <div>Bài đăng bị từ chối. Lý do: <b th:text="${homestay.rejectionReason}"></b></div>
+            <div>Hãy sửa thông tin bên dưới rồi bấm lưu để gửi duyệt lại.</div>
+        </div>
+    </th:block>
+
     <!-- Giá thuộc về từng phòng nên được sửa riêng, ngoài biểu mẫu thông tin homestay -->
     <div class="card form-medium" th:if="${homestayId != null and rooms != null}">
         <div class="price-head">
@@ -69,7 +79,8 @@
                 <input type="text" th:field="*{amenities}" placeholder="Wifi, Bữa sáng, Bể bơi">
                 <span class="field-error" th:if="${#fields.hasErrors('amenities')}" th:errors="*{amenities}"></span>
             </label>
-            <button type="submit" class="btn">Lưu</button>
+            <button type="submit" class="btn"
+                    th:text="${homestay != null and homestay.rejected} ? 'Lưu và gửi duyệt lại' : 'Lưu'">Lưu</button>
             <a class="btn btn-outline" th:href="@{/host}">Hủy</a>
         </form>
     </div>
