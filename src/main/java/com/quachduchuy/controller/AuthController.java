@@ -43,7 +43,9 @@ public class AuthController {
             model.addAttribute("error", e.getMessage());
             return "auth/register";
         }
-        redirect.addFlashAttribute("success", "Đăng ký thành công! Mời bạn đăng nhập.");
+        redirect.addFlashAttribute("success", form.isRegisterAsHost()
+                ? "Đăng ký thành công! Yêu cầu làm chủ nhà đang chờ quản trị viên duyệt. Mời bạn đăng nhập."
+                : "Đăng ký thành công! Mời bạn đăng nhập.");
         return "redirect:/login";
     }
 }

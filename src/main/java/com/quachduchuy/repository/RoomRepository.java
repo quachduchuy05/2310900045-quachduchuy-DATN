@@ -30,7 +30,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     /** Dùng cho AI: phòng còn mở theo thành phố, sức chứa, giá tối đa và còn trống trong [checkIn, checkOut). */
     @Query("""
             SELECT r FROM Room r JOIN FETCH r.homestay h
-            WHERE h.active = true AND h.host.enabled = true AND r.available = true
+            WHERE h.active = true AND h.host.enabled = true AND h.host.role <> com.quachduchuy.entity.Role.USER AND r.available = true
               AND LOWER(h.city) LIKE LOWER(CONCAT('%', :city, '%'))
               AND r.capacity >= :guests
               AND r.pricePerNight <= :maxPrice

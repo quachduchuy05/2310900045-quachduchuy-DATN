@@ -41,6 +41,18 @@
             </form>
         </div>
 
+        <div class="card" th:if="${account.role.name() == 'USER'}">
+            <h3 style="margin-top:0">Làm chủ nhà</h3>
+            <p class="muted" th:if="${account.hostRequestedAt != null}"
+               th:text="'Yêu cầu gửi lúc ' + ${#temporals.format(account.hostRequestedAt, 'HH:mm dd/MM/yyyy')} + ' đang chờ duyệt.'"></p>
+            <th:block th:if="${account.hostRequestedAt == null}">
+                <p class="muted">Gửi yêu cầu để đăng homestay cho thuê. Quản trị viên sẽ xem xét.</p>
+                <form th:action="@{/profile/host-request}" method="post">
+                    <button type="submit" class="btn btn-outline">Đăng ký làm chủ nhà</button>
+                </form>
+            </th:block>
+        </div>
+
         <div class="card" th:if="${account.googleId != null or googleEnabled}">
             <h3 style="margin-top:0">Đăng nhập Google</h3>
             <p th:if="${account.googleOnly == true}" class="muted">Tài khoản này đăng nhập bằng Google, không dùng mật khẩu.</p>

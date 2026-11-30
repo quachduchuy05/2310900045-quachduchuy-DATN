@@ -42,5 +42,8 @@ public class User {
 
     private Boolean googleOnly; // true: tài khoản tạo từ Google, không dùng mật khẩu
 
+    /** Lúc xin làm chủ nhà; khác null nghĩa là đang chờ Admin duyệt. */
+    private LocalDateTime hostRequestedAt;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 }

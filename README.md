@@ -7,9 +7,9 @@ Website đặt phòng homestay tại Việt Nam, tích hợp trợ lý du lịch
 | Vai trò | Chức năng chính |
 |---|---|
 | **Khách vãng lai** | Xem và tìm homestay theo từ khóa, ngày còn phòng, số khách, giá; tìm bằng câu nói tự nhiên; xem đánh giá; đăng ký, đăng nhập (mật khẩu hoặc Google) |
-| **Khách (USER)** | Đặt phòng, xem tổng tiền trước khi xác nhận; thanh toán VNPay hoặc chuyển khoản QR; hủy đơn chờ thanh toán; xem lịch sử giao dịch; đánh giá sau khi ở; lập lịch trình bằng AI; sửa hồ sơ, đổi mật khẩu |
+| **Khách (USER)** | Đặt phòng, xem tổng tiền trước khi xác nhận; thanh toán VNPay hoặc chuyển khoản QR; hủy đơn chờ thanh toán; xem lịch sử giao dịch; đánh giá sau khi ở; lập lịch trình bằng AI; sửa hồ sơ, đổi mật khẩu; xin làm chủ nhà |
 | **Chủ nhà (HOST)** | Quản lý homestay, phòng, giá và ảnh; theo dõi đơn, doanh thu, giao dịch; cập nhật trạng thái đơn |
-| **Quản trị (ADMIN)** | Thống kê; khóa tài khoản, đổi vai trò; ẩn homestay; xử lý đơn; xác nhận chuyển khoản; xóa đánh giá vi phạm; xem mọi giao dịch |
+| **Quản trị (ADMIN)** | Thống kê; duyệt yêu cầu làm chủ nhà; khóa tài khoản, đổi vai trò; ẩn homestay; xử lý đơn; xác nhận chuyển khoản; xóa đánh giá vi phạm; xem mọi giao dịch |
 
 Sơ đồ use case, ERD, trạng thái đơn và các luồng nghiệp vụ: [docs/so-do.md](docs/so-do.md).
 
@@ -116,6 +116,7 @@ docs/           Sơ đồ
 - **Chống đặt trùng:** khóa dòng phòng (`SELECT ... FOR UPDATE`) rồi kiểm tra khoảng ngày giao nhau trong cùng giao dịch.
 - **Thanh toán an toàn:** kiểm tra chữ ký HMAC-SHA512 và số tiền VNPay trả về; xử lý lặp lại không cộng trùng.
 - **AI có kiểm soát:** AI chỉ tạo bộ lọc hoặc văn bản gợi ý; kết quả phòng lấy từ CSDL; dữ liệu AI trả về được kiểm tra lại; email và số điện thoại được che trước khi gửi.
+- **Chủ nhà được kiểm duyệt:** đăng ký làm chủ nhà phải được Admin duyệt; homestay của tài khoản bị khóa hoặc mất quyền chủ nhà tự ngừng hiển thị.
 - **Ảnh tải lên:** nhận diện loại ảnh theo nội dung file, đổi tên ngẫu nhiên, giới hạn 5MB.
 
 ## Hạn chế hiện tại
