@@ -6,6 +6,9 @@ import com.quachduchuy.entity.Room;
 import com.quachduchuy.entity.User;
 import com.quachduchuy.repository.HomestayRepository;
 import com.quachduchuy.repository.UserRepository;
+import com.quachduchuy.service.UserService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -15,12 +18,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 
 /**
- * Tạo DỮ LIỆU MẪU lần đầu chạy (khi bảng users còn trống) để demo ngay được.
+ * Khởi tạo dữ liệu lần đầu chạy (khi bảng users còn trống).
+ * <ul>
+ *   <li>app.demo-data=true: tạo dữ liệu mẫu để thử ngay (chỉ dùng khi phát triển, demo).</li>
+ *   <li>Ngược lại: chỉ tạo tài khoản Admin từ app.admin.email và app.admin.password.</li>
+ * </ul>
  * Tài khoản mẫu (mật khẩu đều là 123456):
  *   admin@staygo.vn  - ADMIN
  *   host@staygo.vn   - HOST
  *   user@staygo.vn   - USER
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class DataInitializer implements CommandLineRunner {
@@ -29,11 +37,24 @@ public class DataInitializer implements CommandLineRunner {
     private final HomestayRepository homestayRepository;
     private final PasswordEncoder passwordEncoder;
 
+    @Value("${app.demo-data:false}")
+    private boolean demoData;
+
+    @Value("${app.admin.email:}")
+    private String adminEmail;
+
+    @Value("${app.admin.password:}")
+    private String adminPassword;
+
     @Override
     @Transactional
     public void run(String... args) {
         if (userRepository.count() > 0) {
             return; // đã có dữ liệu thì không tạo lại
+        }
+        if (!demoData) {
+            createFirstAdmin();
+            return;
         }
 
         createUser("admin@staygo.vn", "Quản trị viên", Role.ADMIN);
@@ -73,6 +94,21 @@ public class DataInitializer implements CommandLineRunner {
         homestayRepository.save(dalat);
         homestayRepository.save(hoian);
         homestayRepository.save(sapa);
+    }
+
+    private void createFirstAdmin() {
+        if (adminEmail.isBlank() || adminPassword.length() < 8) {
+            log.warn("Chưa có tài khoản nào. Đặt app.admin.email và app.admin.password (từ 8 ký tự) "
+                    + "trong secrets.properties, hoặc app.demo-data=true để tạo dữ liệu mẫu.");
+            return;
+        }
+        User admin = new User();
+        admin.setEmail(UserService.normalizeEmail(adminEmail));
+        admin.setFullName("Quản trị viên");
+        admin.setPassword(passwordEncoder.encode(adminPassword));
+        admin.setRole(Role.ADMIN);
+        userRepository.save(admin);
+        log.info("Đã tạo tài khoản Admin đầu tiên");
     }
 
     private User createUser(String email, String name, Role role) {

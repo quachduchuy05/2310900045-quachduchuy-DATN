@@ -1,0 +1,126 @@
+# Staygo - Website đặt phòng homestay
+
+Website đặt phòng homestay tại Việt Nam, tích hợp trợ lý du lịch AI (Google Gemini), thanh toán VNPay và chuyển khoản mã QR (VietQR).
+
+## Chức năng
+
+| Vai trò | Chức năng chính |
+|---|---|
+| **Khách vãng lai** | Xem và tìm homestay theo từ khóa, ngày còn phòng, số khách, giá; tìm bằng câu nói tự nhiên; xem đánh giá; đăng ký, đăng nhập (mật khẩu hoặc Google) |
+| **Khách (USER)** | Đặt phòng, xem tổng tiền trước khi xác nhận; thanh toán VNPay hoặc chuyển khoản QR; hủy đơn chờ thanh toán; xem lịch sử giao dịch; đánh giá sau khi ở; lập lịch trình bằng AI; sửa hồ sơ, đổi mật khẩu |
+| **Chủ nhà (HOST)** | Quản lý homestay, phòng, giá và ảnh; theo dõi đơn, doanh thu, giao dịch; cập nhật trạng thái đơn |
+| **Quản trị (ADMIN)** | Thống kê; khóa tài khoản, đổi vai trò; ẩn homestay; xử lý đơn; xác nhận chuyển khoản; xóa đánh giá vi phạm; xem mọi giao dịch |
+
+Sơ đồ use case, ERD, trạng thái đơn và các luồng nghiệp vụ: [docs/so-do.md](docs/so-do.md).
+
+## Công nghệ
+
+- Java 21, Spring Boot 3.5 (Web MVC, Security, Data JPA, Validation, OAuth2 Client)
+- Thymeleaf, CSS và JavaScript thuần
+- MySQL 8 (H2 trong RAM cho chế độ thử và test)
+- Maven (đã kèm Maven Wrapper)
+
+## Cài đặt và chạy
+
+Cần có **JDK 21 trở lên**. Các lệnh dưới đây dùng PowerShell trên Windows; trên macOS/Linux thay `.\mvnw.cmd` bằng `sh mvnw`.
+
+### Cách 1: chạy thử, không cần MySQL
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+```
+
+Mở http://localhost:8080. Dữ liệu mẫu được tạo sẵn và mất khi tắt ứng dụng.
+
+### Cách 2: chạy với MySQL
+
+1. Cài MySQL 8 và bật dịch vụ.
+2. Sao chép `secrets.example.properties` thành `secrets.properties`, điền tài khoản và mật khẩu MySQL.
+3. Chọn cách khởi tạo dữ liệu cho lần chạy đầu (ghi trong `secrets.properties`):
+   - Có dữ liệu mẫu để demo: `app.demo-data=true`
+   - Dữ liệu trống: đặt `app.admin.email` và `app.admin.password` (từ 8 ký tự)
+4. Chạy:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Ứng dụng tự tạo database `staygo` và các bảng. Nếu muốn tạo bằng tay, chạy lần lượt [database/create-database.sql](database/create-database.sql) rồi [database/schema.sql](database/schema.sql).
+
+### Tài khoản mẫu (khi `app.demo-data=true`)
+
+Mật khẩu đều là `123456`. **Không dùng khi đưa website lên mạng.**
+
+| Vai trò | Email |
+|---|---|
+| Quản trị | `admin@staygo.vn` |
+| Chủ nhà | `host@staygo.vn` |
+| Khách | `user@staygo.vn` |
+
+## Dịch vụ bên ngoài (tùy chọn)
+
+Điền vào `secrets.properties` (file này không đưa lên git). Để trống thì website dùng phương án thay thế.
+
+| Dịch vụ | Thuộc tính | Khi chưa cấu hình |
+|---|---|---|
+| Gemini AI | `gemini.api-key` | Tìm kiếm dùng bộ quy tắc, lịch trình dùng bản mẫu, đánh giá hiện đoạn trích |
+| Đăng nhập Google | `app.google.client-id`, `app.google.client-secret` | Nút Google tắt |
+| Chuyển khoản QR | `vietqr.bank`, `vietqr.account-number`, `vietqr.account-name` | Ẩn nút QR |
+| VNPay | `vnpay.tmn-code`, `vnpay.hash-secret` | Dùng **cổng thanh toán giả lập** |
+
+- Gemini: lấy khóa tại https://aistudio.google.com/apikey
+- Google: tạo OAuth client loại *Web application*, Redirect URI là `http://localhost:8080/login/oauth2/code/google`
+- VNPay sandbox: đăng ký tại https://sandbox.vnpayment.vn/devreg/
+
+> Cổng giả lập cho phép "thanh toán" mà không mất tiền. Phải cấu hình VNPay thật trước khi đưa website vào sử dụng.
+
+## Cấu hình nghiệp vụ
+
+Trong [application.properties](src/main/resources/application.properties):
+
+| Thuộc tính | Mặc định | Ý nghĩa |
+|---|---|---|
+| `booking.pending-expire-minutes` | 15 | Thời gian giữ phòng chờ thanh toán |
+| `booking.max-pending-per-user` | 3 | Số đơn chờ thanh toán tối đa của một khách |
+| `ai.max-calls-per-hour` | 20 | Số lần gọi AI mỗi người mỗi giờ (tìm kiếm, lịch trình) |
+| `app.upload-dir` | `uploads` | Thư mục lưu ảnh tải lên (cần sao lưu riêng) |
+
+## Kiểm thử
+
+```powershell
+.\mvnw.cmd test
+```
+
+Test chạy trên H2, giả lập Gemini và không dùng khóa thật. Đừng ghi khóa vào `src/test/resources`.
+
+## Cấu trúc dự án
+
+```
+src/main/java/com/quachduchuy/
+  config/       Bảo mật, đăng nhập Google, dữ liệu khởi tạo, VietQR
+  controller/   Xử lý yêu cầu web
+  service/      Nghiệp vụ: đặt phòng, thanh toán, AI, đánh giá
+  repository/   Truy vấn CSDL
+  entity/       Bảng dữ liệu
+  dto/          Dữ liệu biểu mẫu
+  exception/    Lỗi nghiệp vụ
+src/main/resources/
+  templates/    Giao diện Thymeleaf
+  static/       CSS, JavaScript, ảnh
+database/       Script MySQL
+docs/           Sơ đồ
+```
+
+## Các điểm kỹ thuật đáng chú ý
+
+- **Chống đặt trùng:** khóa dòng phòng (`SELECT ... FOR UPDATE`) rồi kiểm tra khoảng ngày giao nhau trong cùng giao dịch.
+- **Thanh toán an toàn:** kiểm tra chữ ký HMAC-SHA512 và số tiền VNPay trả về; xử lý lặp lại không cộng trùng.
+- **AI có kiểm soát:** AI chỉ tạo bộ lọc hoặc văn bản gợi ý; kết quả phòng lấy từ CSDL; dữ liệu AI trả về được kiểm tra lại; email và số điện thoại được che trước khi gửi.
+- **Ảnh tải lên:** nhận diện loại ảnh theo nội dung file, đổi tên ngẫu nhiên, giới hạn 5MB.
+
+## Hạn chế hiện tại
+
+- Chưa có quên mật khẩu, gửi email, giới hạn số lần đăng nhập sai.
+- Chuyển khoản QR cần quản trị viên xác nhận thủ công.
+- Chưa có quy trình hoàn tiền; hệ thống chỉ ghi chú đơn cần hoàn.
+- Danh sách chưa phân trang.
