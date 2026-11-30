@@ -16,7 +16,7 @@
   var counter = root.querySelector('.slide-current');
   var current = 0;
   var timer = null;
-  var DELAY = 7000;
+  var DELAY = 1500; // thời gian mỗi ảnh, sửa thì sửa cả "slide-progress" trong style.css
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function show(index) {
