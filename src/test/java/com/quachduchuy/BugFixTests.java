@@ -115,7 +115,8 @@ class BugFixTests {
                 .andExpect(model().attribute("cities", empty()));
         mvc.perform(get("/homestays").param("guests", "1")).andExpect(model().attribute("homestays", empty()));
         mvc.perform(get("/homestays/" + homestayId)).andExpect(status().isBadRequest());
-        assertThat(roomRepository.findCandidates("", 1, new java.math.BigDecimal("999999999"))).isEmpty();
+        assertThat(roomRepository.findCandidates("", 1, new java.math.BigDecimal("999999999"),
+                LocalDate.now().plusDays(100), LocalDate.now().plusDays(101), BookingService.ACTIVE_STATUSES)).isEmpty();
         assertThatThrownBy(() -> book(1, 10, 11)).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> paymentService.createPaymentUrl(guest, waiting.getId(), "127.0.0.1"))
                 .isInstanceOf(BusinessException.class);

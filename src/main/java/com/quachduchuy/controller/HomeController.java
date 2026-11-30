@@ -1,5 +1,6 @@
 package com.quachduchuy.controller;
 
+import com.quachduchuy.service.ReviewSummaryService;
 import org.springframework.web.bind.annotation.RequestMapping;
 import com.quachduchuy.dto.SearchForm;
 import com.quachduchuy.exception.BusinessException;
@@ -30,6 +31,7 @@ public class HomeController {
 
     private final HomestayService homestayService;
     private final BookingService bookingService;
+    private final ReviewSummaryService reviewSummaryService;
 
     @GetMapping("/")
     public String home(Model model) {
@@ -73,6 +75,7 @@ public class HomeController {
         model.addAttribute("homestay", homestay);
         model.addAttribute("rooms", rooms);
         model.addAttribute("bookedRanges", bookedRanges);
+        model.addAttribute("reviewSummary", reviewSummaryService.summarize(homestay));
         return "homestay/detail";
     }
 

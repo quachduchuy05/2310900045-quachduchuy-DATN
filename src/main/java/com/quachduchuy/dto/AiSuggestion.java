@@ -1,5 +1,6 @@
 package com.quachduchuy.dto;
 
+import java.time.LocalDate;
 import com.quachduchuy.entity.Room;
 
 import java.util.List;
@@ -10,5 +11,6 @@ import java.util.List;
  * @param suggestedRooms các phòng thật trong hệ thống phù hợp ngân sách
  * @param fromAi        true nếu do Gemini tạo; false nếu là gợi ý dự phòng khi chưa có API key
  */
-public record AiSuggestion(String content, List<Room> suggestedRooms, boolean fromAi) {
+public record AiSuggestion(String content, List<Room> suggestedRooms, boolean fromAi,
+                           LocalDate checkIn, LocalDate checkOut, int guests) {
 }

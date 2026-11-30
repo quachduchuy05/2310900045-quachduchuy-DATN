@@ -52,6 +52,12 @@ public class Homestay {
     @OrderBy("createdAt DESC")
     private List<Review> reviews = new ArrayList<>();
 
+    @Column(length = 2000)
+    private String reviewSummary; // bản tóm tắt đánh giá do AI tạo (JSON)
+
+    @Column(length = 60)
+    private String reviewSummaryKey; // nhận diện danh sách đánh giá đã được tóm tắt
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     /** Đang nhận khách: homestay không bị ẩn và tài khoản chủ nhà không bị khóa. */

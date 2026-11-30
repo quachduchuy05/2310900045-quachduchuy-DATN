@@ -386,3 +386,29 @@ details.history summary { cursor: pointer; font-weight: 600; color: var(--ink); 
 @media (max-width: 600px) { .container { padding: 24px 16px 44px; } .container.home { padding-top: 0; } .card { padding: 20px; } .room.card { padding: 14px; } .dates { grid-template-columns: 1fr; } .page-head { padding: 32px 16px 36px; } }
 @media (max-width: 600px) { .stats { grid-template-columns: 1fr 1fr; gap: 12px; } .stat { padding: 16px; gap: 10px; } .stat:last-child:nth-child(odd) { grid-column: 1 / -1; } .hero-stats { gap: 20px; font-size: .8rem; } .hero-stats b { font-size: 1.4rem; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* ---------- Tính năng AI ---------- */
+.smart-search { display: flex; align-items: center; gap: 12px; }
+.smart-search > .ic { width: 22px; height: 22px; color: var(--coral); }
+.smart-search input[type=text] { flex: 1; min-width: 0; }
+.smart-search .btn { white-space: nowrap; }
+.smart-card { padding: 18px 22px; }
+.smart-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+.hero-smart { max-width: 1040px; margin-top: 14px; padding: 8px 8px 8px 22px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 999px; background: rgba(8, 30, 25, .55); backdrop-filter: blur(8px); }
+.hero-smart > .ic { color: var(--amber); }
+.hero-smart input[type=text] { min-height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #fff; }
+.hero-smart input[type=text]::placeholder { color: rgba(255, 255, 255, .75); }
+.hero-smart input[type=text]:focus { box-shadow: 0 2px 0 var(--amber); }
+.summary-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.summary-head h3 { margin: 0 0 4px; }
+.pros-cons { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+.pros-cons h4 { margin-bottom: 6px; }
+.pros-cons h4.pros { color: var(--ok); }
+.pros-cons h4.cons { color: #a76b0c; }
+.pros-cons ul { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .smart-search { flex-wrap: wrap; }
+  .smart-search input[type=text] { flex-basis: calc(100% - 40px); }
+  .smart-search .btn { width: 100%; }
+  .hero-smart { padding: 14px; border-radius: var(--r); }
+}

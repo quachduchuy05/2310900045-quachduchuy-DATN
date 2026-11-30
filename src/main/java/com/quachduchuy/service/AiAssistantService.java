@@ -1,5 +1,7 @@
 package com.quachduchuy.service;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import com.quachduchuy.dto.AiSuggestion;
 import com.quachduchuy.dto.TripPlanRequest;
 import com.quachduchuy.entity.Room;
@@ -31,10 +33,12 @@ public class AiAssistantService {
     /** Tỉ lệ ngân sách dành cho chỗ ở (phần còn lại cho ăn uống, đi lại, vé tham quan). */
     private static final BigDecimal ACCOMMODATION_RATIO = new BigDecimal("0.5");
     private static final int MAX_ROOMS_IN_PROMPT = 5;
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final RoomRepository roomRepository;
     private final TripPlanRepository tripPlanRepository;
     private final GeminiService geminiService;
+    private final AiRateLimiter rateLimiter;
 
     // Không đặt @Transactional: tránh giữ kết nối DB trong lúc chờ Gemini trả lời
     public AiSuggestion planTrip(User user, TripPlanRequest req) {
@@ -45,17 +49,22 @@ public class AiAssistantService {
                 .multiply(ACCOMMODATION_RATIO)
                 .divide(BigDecimal.valueOf(nights), 0, RoundingMode.DOWN);
 
+        LocalDate checkIn = req.getStartDate();
+        LocalDate checkOut = checkIn.plusDays(nights);
         List<Room> rooms = roomRepository
-                .findCandidates(req.getDestination().trim(), req.getGuests(), maxPricePerNight)
+                .findCandidates(req.getDestination().trim(), req.getGuests(), maxPricePerNight,
+                        checkIn, checkOut, BookingService.ACTIVE_STATUSES)
                 .stream().limit(MAX_ROOMS_IN_PROMPT).toList();
 
-        String prompt = buildPrompt(req, nights, maxPricePerNight, rooms);
-        String aiText = geminiService.generate(prompt).orElse(null);
+        String aiText = null;
+        if (geminiService.isConfigured() && rateLimiter.tryAcquire(user.getEmail())) {
+            aiText = geminiService.generate(buildPrompt(req, nights, maxPricePerNight, rooms)).orElse(null);
+        }
         boolean fromAi = aiText != null;
         String content = fromAi ? aiText : buildFallbackPlan(req, nights, rooms);
 
         saveHistory(user, req, content);
-        return new AiSuggestion(content, rooms, fromAi);
+        return new AiSuggestion(content, rooms, fromAi, checkIn, checkOut, req.getGuests());
     }
 
     public List<TripPlan> history(User user) {
@@ -70,11 +79,12 @@ public class AiAssistantService {
         sb.append("THÔNG TIN KHÁCH:\n");
         sb.append("- Điểm đến: ").append(req.getDestination()).append("\n");
         sb.append("- Số ngày: ").append(req.getDays()).append(" ngày ").append(nights).append(" đêm\n");
+        sb.append("- Ngày đi: ").append(DATE.format(req.getStartDate())).append("\n");
         sb.append("- Số người: ").append(req.getGuests()).append("\n");
         sb.append("- Tổng ngân sách: ").append(money(req.getBudget())).append("\n");
-        sb.append("- Sở thích: ").append(blankToDefault(req.getInterests(), "không nêu cụ thể")).append("\n\n");
+        sb.append("- Sở thích: ").append(blankToDefault(PersonalDataMasker.mask(req.getInterests()), "không nêu cụ thể")).append("\n\n");
 
-        sb.append("DANH SÁCH PHÒNG CÒN TRÊN STAYGO (giá ≤ ").append(money(maxPrice)).append("/đêm):\n");
+        sb.append("DANH SÁCH PHÒNG CÒN TRỐNG TRÊN STAYGO TRONG NGÀY ĐI (giá ≤ ").append(money(maxPrice)).append("/đêm):\n");
         if (rooms.isEmpty()) {
             sb.append("(Không có phòng phù hợp. Hãy gợi ý khách tăng ngân sách hoặc chọn điểm đến khác.)\n");
         } else {
@@ -102,13 +112,13 @@ public class AiAssistantService {
     /** Lịch trình dự phòng khi chưa cấu hình Gemini hoặc gọi lỗi, để website vẫn hoạt động. */
     private String buildFallbackPlan(TripPlanRequest req, int nights, List<Room> rooms) {
         StringBuilder sb = new StringBuilder();
-        sb.append("> ⚠️ Chưa kết nối được Gemini AI, đây là lịch trình mẫu. ")
-          .append("Thêm `gemini.api-key` trong application.properties để nhận gợi ý cá nhân hóa.\n\n");
+        sb.append("> ⚠️ Chưa dùng được Gemini AI (chưa cấu hình, lỗi kết nối hoặc hết lượt), ")
+          .append("đây là lịch trình mẫu.\n\n");
 
         sb.append("## Gợi ý chỗ ở\n");
         if (rooms.isEmpty()) {
-            sb.append("Chưa có phòng phù hợp ngân sách tại ").append(req.getDestination())
-              .append(". Bạn thử tăng ngân sách hoặc chọn điểm đến khác nhé.\n\n");
+            sb.append("Không còn phòng trống phù hợp tại ").append(req.getDestination())
+              .append(" trong ngày đã chọn. Bạn thử đổi ngày, tăng ngân sách hoặc chọn điểm đến khác nhé.\n\n");
         } else {
             Room best = rooms.get(0);
             sb.append("- **").append(best.getName()).append("** tại ").append(best.getHomestay().getName())
