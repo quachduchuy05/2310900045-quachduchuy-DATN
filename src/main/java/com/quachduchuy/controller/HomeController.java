@@ -10,6 +10,9 @@ import jakarta.validation.Valid;
 import com.quachduchuy.entity.Booking;
 import com.quachduchuy.entity.Homestay;
 import com.quachduchuy.entity.Room;
+import com.quachduchuy.entity.User;
+import com.quachduchuy.service.UserService;
+import java.security.Principal;
 import com.quachduchuy.service.BookingService;
 import com.quachduchuy.service.HomestayService;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +36,7 @@ public class HomeController {
     private final HomestayService homestayService;
     private final BookingService bookingService;
     private final ReviewSummaryService reviewSummaryService;
+    private final UserService userService;
 
     @GetMapping("/")
     public String home(Model model) {
@@ -76,8 +80,9 @@ public class HomeController {
     }
 
     @GetMapping("/homestays/{id}")
-    public String detail(@PathVariable Long id, Model model) {
-        Homestay homestay = homestayService.getActiveHomestay(id);
+    public String detail(@PathVariable Long id, Principal principal, Model model) {
+        User viewer = principal == null ? null : userService.getCurrentUser(principal);
+        Homestay homestay = homestayService.getViewableHomestay(id, viewer);
         List<Room> rooms = homestayService.getRooms(homestay);
 
         // Với mỗi phòng, lấy các khoảng ngày đã kín để khách biết mà tránh

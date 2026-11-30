@@ -67,6 +67,34 @@
         </div>
     </th:block>
 
+    <th:block th:if="${!#lists.isEmpty(pendingHomestays)}">
+        <h3 class="table-title">Bài đăng chờ duyệt <span class="badge badge-pending" th:text="${#lists.size(pendingHomestays)}">0</span></h3>
+        <p class="muted small">Khách chưa nhìn thấy các bài này. Bấm tên bài để xem trước nội dung.</p>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Homestay</th><th>Chủ nhà</th><th>Địa chỉ</th><th>Số phòng</th><th>Gửi lúc</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="h : ${pendingHomestays}">
+                    <td><a th:href="@{/homestays/{id}(id=${h.id})}" th:text="${h.name}">Tên</a></td>
+                    <td th:text="${h.host.fullName}">Chủ</td>
+                    <td th:text="${h.address} + ' · ' + ${h.city}">Địa chỉ</td>
+                    <td th:text="${#lists.size(h.rooms)}">0</td>
+                    <td th:text="${#temporals.format(h.approvalRequestedAt, 'dd/MM/yyyy HH:mm')}"></td>
+                    <td>
+                        <form th:action="@{/admin/homestays/{id}/approve(id=${h.id})}" method="post">
+                            <button type="submit" class="btn btn-sm btn-ok">Duyệt</button>
+                        </form>
+                        <form th:action="@{/admin/homestays/{id}/reject(id=${h.id})}" method="post" style="display:flex;gap:6px;margin-top:6px">
+                            <input type="text" name="reason" maxlength="300" required placeholder="Lý do từ chối" aria-label="Lý do từ chối">
+                            <button type="submit" class="btn btn-sm btn-danger" style="flex:none;white-space:nowrap">Từ chối</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
+
     <th:block th:if="${!#lists.isEmpty(transfers)}">
         <h3 class="table-title">Chuyển khoản chờ xác nhận <span class="badge badge-pending" th:text="${#lists.size(transfers)}">0</span></h3>
         <p class="muted small">Chỉ xác nhận sau khi thấy đúng số tiền và nội dung trong tài khoản ngân hàng.</p>
@@ -145,12 +173,16 @@
                 <td th:text="${h.city}">Thành phố</td>
                 <td th:text="${h.host.fullName}">Chủ</td>
                 <td>
-                    <span class="badge badge-paid" th:if="${h.open}">Hiển thị</span>
-                    <span class="badge badge-pending" th:if="${h.active and !h.open}">Chủ nhà không hoạt động</span>
-                    <span class="badge badge-cancelled" th:unless="${h.active}">Đã ẩn</span>
+                    <span class="badge badge-pending" th:if="${h.pendingApproval}">Chờ duyệt</span>
+                    <span class="badge badge-cancelled" th:if="${h.rejected}">Bị từ chối</span>
+                    <th:block th:if="${h.approved}">
+                        <span class="badge badge-paid" th:if="${h.open}">Hiển thị</span>
+                        <span class="badge badge-pending" th:if="${h.active and !h.open}">Chủ nhà không hoạt động</span>
+                        <span class="badge badge-cancelled" th:unless="${h.active}">Đã ẩn</span>
+                    </th:block>
                 </td>
                 <td>
-                    <form th:action="@{/admin/homestays/{id}/toggle(id=${h.id})}" method="post">
+                    <form th:if="${h.approved}" th:action="@{/admin/homestays/{id}/toggle(id=${h.id})}" method="post">
                         <button type="submit" class="btn btn-sm btn-outline" th:text="${h.active} ? 'Ẩn' : 'Hiện'">Ẩn</button>
                     </form>
                 </td>

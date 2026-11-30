@@ -31,6 +31,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     @Query("""
             SELECT r FROM Room r JOIN FETCH r.homestay h
             WHERE h.active = true AND h.host.enabled = true AND h.host.role <> com.quachduchuy.entity.Role.USER AND r.available = true
+              AND h.approvalRequestedAt IS NULL AND h.rejectionReason IS NULL
               AND LOWER(h.city) LIKE LOWER(CONCAT('%', :city, '%'))
               AND r.capacity >= :guests
               AND r.pricePerNight <= :maxPrice

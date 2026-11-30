@@ -60,9 +60,28 @@ public class Homestay {
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    /** Đang nhận khách: homestay không bị ẩn, chủ nhà không bị khóa và vẫn còn quyền chủ nhà. */
+    /** Lúc gửi bài chờ duyệt; khác null nghĩa là đang chờ Admin duyệt. */
+    private LocalDateTime approvalRequestedAt;
+
+    @Column(length = 300)
+    private String rejectionReason; // khác null: Admin từ chối, chủ nhà sửa rồi gửi lại
+
+    public boolean isPendingApproval() {
+        return approvalRequestedAt != null;
+    }
+
+    public boolean isRejected() {
+        return rejectionReason != null;
+    }
+
+    /** Đã được duyệt (homestay tạo trước khi có bước duyệt cũng tính là đã duyệt). */
+    public boolean isApproved() {
+        return !isPendingApproval() && !isRejected();
+    }
+
+    /** Đang nhận khách: đã duyệt, không bị ẩn, chủ nhà không bị khóa và vẫn còn quyền chủ nhà. */
     public boolean isOpen() {
-        return active && host.isEnabled() && host.getRole() != Role.USER;
+        return isApproved() && active && host.isEnabled() && host.getRole() != Role.USER;
     }
 
     /** Điểm trung bình (0 nếu chưa có đánh giá). */

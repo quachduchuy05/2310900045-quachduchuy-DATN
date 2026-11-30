@@ -8,6 +8,27 @@
     <div th:replace="~{fragments/layout :: flash}"></div>
     <a class="back-link" th:href="@{/homestays}"><svg class="ic"><use href="#i-back"/></svg>Tất cả homestay</a>
 
+    <!-- Chỉ chủ bài và Admin xem được bài chưa duyệt -->
+    <th:block th:unless="${homestay.approved}">
+        <div class="alert alert-info" th:if="${homestay.pendingApproval}">
+            Bản xem trước: bài đăng đang chờ duyệt, khách chưa nhìn thấy.
+        </div>
+        <div class="alert alert-error" th:if="${homestay.rejected}">
+            Bản xem trước: bài đăng bị từ chối. Lý do: <span th:text="${homestay.rejectionReason}"></span>
+        </div>
+        <th:block sec:authorize="hasRole('ADMIN')">
+            <div class="card" th:if="${homestay.pendingApproval}">
+                <form th:action="@{/admin/homestays/{id}/approve(id=${homestay.id})}" method="post">
+                    <button type="submit" class="btn btn-ok">Duyệt bài đăng</button>
+                </form>
+                <form th:action="@{/admin/homestays/{id}/reject(id=${homestay.id})}" method="post" style="display:flex;gap:8px;margin-top:12px">
+                    <input type="text" name="reason" maxlength="300" required placeholder="Lý do từ chối" aria-label="Lý do từ chối">
+                    <button type="submit" class="btn btn-danger" style="flex:none;white-space:nowrap">Từ chối</button>
+                </form>
+            </div>
+        </th:block>
+    </th:block>
+
     <h1 th:text="${homestay.name}">Tên homestay</h1>
     <div class="meta">
         <span><svg class="ic"><use href="#i-pin"/></svg><span th:text="${#strings.containsIgnoreCase(homestay.address, homestay.city)} ? ${homestay.address} : ${homestay.address + ' · ' + homestay.city}">Địa chỉ</span></span>
@@ -63,7 +84,7 @@
 
                         <div class="alert alert-info" th:unless="${room.available}">Phòng tạm ngưng nhận khách.</div>
 
-                        <div class="room-form" th:if="${room.available}">
+                        <div class="room-form" th:if="${room.available and homestay.approved}">
                             <form th:action="@{/bookings/confirm}" method="get" sec:authorize="isAuthenticated()">
                                 <input type="hidden" name="roomId" th:value="${room.id}">
                                 <div class="row">
@@ -134,7 +155,7 @@
                 <small>/ đêm</small>
             </div>
             <p class="muted" th:if="${homestay.minPrice == null}">Chưa có phòng để đặt.</p>
-            <a class="btn btn-book btn-lg btn-block" th:if="${!#lists.isEmpty(rooms)}" href="#rooms" style="margin-top:14px">Đặt phòng ngay</a>
+            <a class="btn btn-book btn-lg btn-block" th:if="${!#lists.isEmpty(rooms) and homestay.approved}" href="#rooms" style="margin-top:14px">Đặt phòng ngay</a>
             <ul class="perks">
                 <li><svg class="ic"><use href="#i-check"/></svg>Xem tổng tiền trước khi xác nhận</li>
                 <li><svg class="ic"><use href="#i-check"/></svg>Phòng được giữ trong lúc bạn thanh toán</li>

@@ -171,6 +171,7 @@ class HostApprovalTests {
         form.setCity("  đà   LẠT ");
         form.setAddress("1 Đường Thử");
         Homestay saved = homestayService.createHomestay(find("host@staygo.vn"), form);
+        homestayService.approve(saved.getId()); // chỉ bài đã duyệt mới hiện ở trang chủ
         Homestay legacy = new Homestay(); // dữ liệu cũ chưa chuẩn hóa
         legacy.setHost(find("host@staygo.vn"));
         legacy.setName("Dữ liệu cũ");
