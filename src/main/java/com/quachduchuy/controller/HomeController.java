@@ -37,6 +37,8 @@ public class HomeController {
     public String home(Model model) {
         List<Homestay> homestays = homestayService.findLatest();
         model.addAttribute("homestays", homestays);
+        // Trình chiếu đầu trang: chỉ những homestay đã có phòng để đặt
+        model.addAttribute("slides", homestays.stream().filter(h -> h.getMinPrice() != null).limit(5).toList());
         // Mỗi điểm đến lấy các homestay của thành phố đó (ảnh đại diện + số lượng)
         model.addAttribute("destinations", homestays.stream()
                 .collect(Collectors.groupingBy(Homestay::getCity, LinkedHashMap::new, Collectors.toList())));

@@ -2,16 +2,64 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{fragments/layout :: head('Trang chủ')}"></head>
-<body>
+<body class="has-hero">
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
 <main>
-    <section class="hero">
-        <div class="wrap">
-            <span class="eyebrow"><svg class="ic"><use href="#i-spark"/></svg>Homestay Việt Nam</span>
-            <h1>Ở như người bản địa, <em>đi theo cách của bạn</em></h1>
-            <p class="lead">Chọn căn nhà ưng ý, đặt phòng trong vài phút và để trợ lý AI lên lịch trình cho chuyến đi.</p>
+    <section class="showcase" aria-roledescription="carousel" aria-label="Homestay nổi bật">
+        <h1 class="sr-only">Staygo - Đặt phòng homestay tại Việt Nam</h1>
 
+        <div class="slides">
+            <th:block th:each="h, s : ${slides}">
+                <article class="slide" th:classappend="${s.first} ? 'active'">
+                    <div class="slide-bg">
+                        <!-- ảnh mẫu Unsplash được xin bản lớn hơn để phủ kín màn hình -->
+                        <img th:src="${#strings.isEmpty(h.imageUrl)} ? @{/images/placeholder.svg} : ${#strings.replace(h.imageUrl, '?w=800', '?w=1920&q=80')}"
+                             alt="" th:attr="loading=${s.first} ? 'eager' : 'lazy'">
+                    </div>
+                    <div class="slide-info">
+                        <div class="slide-meta">
+                            <span th:if="${!#lists.isEmpty(h.reviews)}">
+                                <svg class="ic ic-star"><use href="#i-star"/></svg>
+                                <b th:text="${#numbers.formatDecimal(h.averageRating, 1, 1, 'COMMA')}">5,0</b>
+                                <span th:text="'(' + ${#lists.size(h.reviews)} + ' đánh giá)'"></span>
+                            </span>
+                            <span><svg class="ic"><use href="#i-pin"/></svg><span th:text="${h.city}">Đà Lạt</span></span>
+                            <span><svg class="ic"><use href="#i-wallet"/></svg>
+                                <span th:text="'Từ ' + ${#numbers.formatDecimal(h.minPrice, 0, 'POINT', 0, 'COMMA')} + 'đ / đêm'"></span></span>
+                        </div>
+                        <h2 th:text="${h.name}">Tên homestay</h2>
+                        <p th:if="${!#strings.isEmpty(h.description)}" th:text="${h.description}">Mô tả</p>
+                        <div class="slide-actions">
+                            <a class="btn btn-light" th:href="@{/homestays/{id}(id=${h.id})} + '#rooms'">Đặt ngay <svg class="ic"><use href="#i-arrow"/></svg></a>
+                            <a class="btn btn-glass" th:href="@{/homestays/{id}(id=${h.id})}">Xem chi tiết</a>
+                        </div>
+                    </div>
+                </article>
+            </th:block>
+
+            <!-- Chưa có homestay nào để giới thiệu -->
+            <article class="slide active" th:if="${#lists.isEmpty(slides)}">
+                <div class="slide-bg"><img src="https://images.unsplash.com/photo-1528127269322-539801943592?w=1920&amp;q=80" alt=""></div>
+                <div class="slide-info">
+                    <h2>Ở như người bản địa</h2>
+                    <p>Chọn căn nhà ưng ý, đặt phòng trong vài phút.</p>
+                    <div class="slide-actions"><a class="btn btn-light" th:href="@{/homestays}">Khám phá homestay</a></div>
+                </div>
+            </article>
+        </div>
+
+        <div class="slide-controls" th:if="${#lists.size(slides) > 1}">
+            <div class="dots">
+                <button type="button" class="dot" th:each="h, s : ${slides}" th:classappend="${s.first} ? 'active'"
+                        th:attr="aria-label='Xem ' + ${h.name}"></button>
+            </div>
+            <span class="slide-count"><b class="slide-current">01</b> / <span th:text="${#numbers.formatInteger(#lists.size(slides), 2)}">03</span></span>
+            <button type="button" class="btn btn-glass btn-sm" data-prev aria-label="Homestay trước"><svg class="ic"><use href="#i-back"/></svg><span>Trước</span></button>
+            <button type="button" class="btn btn-glass btn-sm" data-next aria-label="Homestay sau"><span>Sau</span><svg class="ic"><use href="#i-arrow"/></svg></button>
+        </div>
+
+        <div class="showcase-search">
             <form class="searchbar" th:action="@{/homestays}" method="get">
                 <label>Điểm đến
                     <input type="text" name="keyword" list="cityList" placeholder="Bạn muốn đi đâu?">
@@ -33,14 +81,8 @@
                 <svg class="ic"><use href="#i-spark"/></svg>
                 <input type="text" name="q" maxlength="200" required aria-label="Mô tả chỗ ở bạn cần"
                        placeholder="Hoặc mô tả: 4 người ở Đà Lạt cuối tuần, dưới 1 triệu">
-                <button type="submit" class="btn btn-light">Tìm thông minh</button>
+                <button type="submit" class="btn btn-light btn-sm">Tìm thông minh</button>
             </form>
-
-            <div class="hero-stats">
-                <div><b th:text="${#lists.size(homestays)}">3</b>homestay đang mở</div>
-                <div><b th:text="${#lists.size(cities)}">3</b>điểm đến</div>
-                <div><b>24/7</b>đặt phòng trực tuyến</div>
-            </div>
         </div>
     </section>
 
@@ -127,5 +169,6 @@
 </main>
 
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<script th:src="@{/js/showcase.js}"></script>
 </body>
 </html>
