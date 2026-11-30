@@ -1,6 +1,7 @@
 package com.quachduchuy.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -21,7 +22,11 @@ import java.util.Optional;
 @Service
 public class GeminiService {
 
-    private final RestClient restClient = createClient();
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    /** Dùng cho bài viết dài (lịch trình). */
+    private final RestClient restClient = createClient(Duration.ofSeconds(60));
+    /** Dùng khi người dùng đang đợi trang tải (hiểu câu tìm kiếm). */
+    private final RestClient quickClient = createClient(Duration.ofSeconds(15));
 
     @Value("${gemini.api-key}")
     private String apiKey;
@@ -33,10 +38,10 @@ public class GeminiService {
     private String baseUrl;
 
     /** Đặt thời gian chờ để trang không treo khi Gemini phản hồi chậm. */
-    private static RestClient createClient() {
+    private static RestClient createClient(Duration readTimeout) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(5));
-        factory.setReadTimeout(Duration.ofSeconds(60));
+        factory.setReadTimeout(readTimeout);
         return RestClient.builder().requestFactory(factory).build();
     }
 
@@ -49,6 +54,29 @@ public class GeminiService {
      * Trả về Optional.empty() nếu chưa có API key hoặc gọi lỗi, để nơi gọi dùng phương án dự phòng.
      */
     public Optional<String> generate(String prompt) {
+        return call(restClient, prompt, Map.of("temperature", 0.7, "maxOutputTokens", 8192));
+    }
+
+    /** Yêu cầu Gemini trả về JSON. Nội dung vẫn phải được kiểm tra lại trước khi dùng. */
+    public Optional<JsonNode> generateJson(String prompt) {
+        Map<String, Object> config = Map.of(
+                "temperature", 0, "maxOutputTokens", 2048, "responseMimeType", "application/json");
+        return call(quickClient, prompt, config).flatMap(this::parseJson);
+    }
+
+    private Optional<JsonNode> parseJson(String text) {
+        // Phòng trường hợp model vẫn bọc JSON trong khối ```json ... ```
+        String json = text.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "");
+        try {
+            JsonNode node = objectMapper.readTree(json);
+            return node != null && node.isObject() ? Optional.of(node) : Optional.empty();
+        } catch (Exception e) {
+            log.warn("Gemini trả về JSON không hợp lệ");
+            return Optional.empty();
+        }
+    }
+
+    private Optional<String> call(RestClient client, String prompt, Map<String, Object> generationConfig) {
         if (!isConfigured()) {
             return Optional.empty();
         }
@@ -56,11 +84,11 @@ public class GeminiService {
         // Cấu trúc body theo đúng định dạng Gemini yêu cầu
         Map<String, Object> body = Map.of(
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
-                "generationConfig", Map.of("temperature", 0.7, "maxOutputTokens", 8192)
+                "generationConfig", generationConfig
         );
 
         try {
-            JsonNode response = restClient.post()
+            JsonNode response = client.post()
                     .uri(baseUrl + model + ":generateContent")
                     .header("x-goog-api-key", apiKey)
                     .contentType(MediaType.APPLICATION_JSON)

@@ -16,6 +16,21 @@
 
     <div class="container">
         <div th:replace="~{fragments/layout :: flash}"></div>
+        <div class="card smart-card">
+            <form class="smart-search" th:action="@{/homestays/smart}" method="get">
+                <svg class="ic"><use href="#i-spark"/></svg>
+                <input type="text" name="q" maxlength="200" required th:value="${smartQuery}"
+                       aria-label="Mô tả chỗ ở bạn cần"
+                       placeholder="Ví dụ: phòng cho 4 người ở Đà Lạt cuối tuần này, dưới 1 triệu">
+                <button type="submit" class="btn">Tìm thông minh</button>
+            </form>
+            <p class="smart-note small" th:if="${smartQuery != null}">
+                <span class="badge badge-paid" th:if="${smartFromAi}">AI</span>
+                <span class="badge" th:unless="${smartFromAi}">Tìm cơ bản</span>
+                <span th:if="${!#strings.isEmpty(smartNote)}" th:text="'Đã hiểu: ' + ${smartNote} + '. Bạn có thể chỉnh ở bộ lọc bên dưới.'"></span>
+                <span th:if="${#strings.isEmpty(smartNote)}">Chưa nhận ra tiêu chí nào nên đang hiển thị tất cả. Hãy nêu điểm đến, ngày, số khách hoặc giá.</span>
+            </p>
+        </div>
         <div class="search-layout">
             <aside class="card filters">
                 <h3 class="card-title"><svg class="ic"><use href="#i-search"/></svg>Bộ lọc</h3>

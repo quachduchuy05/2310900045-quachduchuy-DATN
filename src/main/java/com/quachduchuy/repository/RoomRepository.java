@@ -1,5 +1,8 @@
 package com.quachduchuy.repository;
 
+import com.quachduchuy.entity.BookingStatus;
+import java.time.LocalDate;
+import java.util.Collection;
 import com.quachduchuy.entity.Homestay;
 import com.quachduchuy.entity.Room;
 import jakarta.persistence.LockModeType;
@@ -24,16 +27,23 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     @Query("SELECT r FROM Room r WHERE r.id = :id")
     Optional<Room> findByIdForUpdate(@Param("id") Long id);
 
-    /** Dùng cho AI: lấy các phòng còn mở theo thành phố, sức chứa và giá tối đa. */
+    /** Dùng cho AI: phòng còn mở theo thành phố, sức chứa, giá tối đa và còn trống trong [checkIn, checkOut). */
     @Query("""
             SELECT r FROM Room r JOIN FETCH r.homestay h
             WHERE h.active = true AND h.host.enabled = true AND r.available = true
               AND LOWER(h.city) LIKE LOWER(CONCAT('%', :city, '%'))
               AND r.capacity >= :guests
               AND r.pricePerNight <= :maxPrice
+              AND NOT EXISTS (
+                    SELECT b.id FROM Booking b
+                    WHERE b.room = r AND b.status IN :activeStatuses
+                      AND b.checkIn < :checkOut AND :checkIn < b.checkOut)
             ORDER BY r.pricePerNight ASC
             """)
     List<Room> findCandidates(@Param("city") String city,
                               @Param("guests") int guests,
-                              @Param("maxPrice") BigDecimal maxPrice);
+                              @Param("maxPrice") BigDecimal maxPrice,
+                              @Param("checkIn") LocalDate checkIn,
+                              @Param("checkOut") LocalDate checkOut,
+                              @Param("activeStatuses") Collection<BookingStatus> activeStatuses);
 }

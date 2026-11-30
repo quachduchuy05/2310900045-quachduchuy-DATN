@@ -1,5 +1,7 @@
 package com.quachduchuy.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.transaction.annotation.Transactional;
 import com.quachduchuy.entity.BookingStatus;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -44,6 +46,12 @@ public interface HomestayRepository extends JpaRepository<Homestay, Long> {
                           @Param("checkIn") LocalDate checkIn,
                           @Param("checkOut") LocalDate checkOut,
                           @Param("activeStatuses") Collection<BookingStatus> activeStatuses);
+
+    /** Chỉ cập nhật hai cột tóm tắt, không ghi đè thông tin chủ nhà đang sửa. */
+    @Modifying
+    @Transactional
+    @Query("UPDATE Homestay h SET h.reviewSummary = :summary, h.reviewSummaryKey = :key WHERE h.id = :id")
+    void saveReviewSummary(@Param("id") Long id, @Param("summary") String summary, @Param("key") String key);
 
     /** Danh sách thành phố không trùng lặp (để hiện gợi ý ở ô tìm kiếm). */
     @Query("SELECT DISTINCT h.city FROM Homestay h WHERE h.active = true AND h.host.enabled = true ORDER BY h.city")

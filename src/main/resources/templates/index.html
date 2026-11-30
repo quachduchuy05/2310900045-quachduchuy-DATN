@@ -29,6 +29,13 @@
                 <button type="submit" class="btn btn-book btn-lg"><svg class="ic"><use href="#i-search"/></svg>Tìm phòng</button>
             </form>
 
+            <form class="smart-search hero-smart" th:action="@{/homestays/smart}" method="get">
+                <svg class="ic"><use href="#i-spark"/></svg>
+                <input type="text" name="q" maxlength="200" required aria-label="Mô tả chỗ ở bạn cần"
+                       placeholder="Hoặc mô tả: 4 người ở Đà Lạt cuối tuần, dưới 1 triệu">
+                <button type="submit" class="btn btn-light">Tìm thông minh</button>
+            </form>
+
             <div class="hero-stats">
                 <div><b th:text="${#lists.size(homestays)}">3</b>homestay đang mở</div>
                 <div><b th:text="${#lists.size(cities)}">3</b>điểm đến</div>

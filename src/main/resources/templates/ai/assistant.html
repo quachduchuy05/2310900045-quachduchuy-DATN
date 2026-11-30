@@ -28,6 +28,10 @@
                     <datalist id="cityList"><option th:each="c : ${cities}" th:value="${c}"></option></datalist>
                     <span class="field-error" th:if="${#fields.hasErrors('destination')}" th:errors="*{destination}"></span>
                 </label>
+                <label>Ngày đi
+                    <input type="date" th:field="*{startDate}" th:min="${today}">
+                    <span class="field-error" th:if="${#fields.hasErrors('startDate')}" th:errors="*{startDate}"></span>
+                </label>
                 <label>Số ngày
                     <input type="number" th:field="*{days}" min="1" max="14">
                     <span class="field-error" th:if="${#fields.hasErrors('days')}" th:errors="*{days}"></span>
@@ -64,7 +68,8 @@
         <div class="md-out"></div>
 
         <th:block th:if="${!#lists.isEmpty(suggestion.suggestedRooms())}">
-            <h3>Phòng phù hợp trên Staygo</h3>
+            <h3>Phòng còn trống trên Staygo</h3>
+            <p class="muted small" th:text="'Từ ' + ${#temporals.format(suggestion.checkIn(), 'dd/MM/yyyy')} + ' đến ' + ${#temporals.format(suggestion.checkOut(), 'dd/MM/yyyy')} + ', ' + ${suggestion.guests()} + ' khách'"></p>
             <div class="table-wrap">
                 <table>
                     <thead><tr><th>Phòng</th><th>Homestay</th><th>Giá / đêm</th><th>Sức chứa</th><th></th></tr></thead>
@@ -74,7 +79,10 @@
                         <td th:text="${r.homestay.name}">Homestay</td>
                         <td class="price"><span th:text="${#numbers.formatDecimal(r.pricePerNight, 0, 'POINT', 0, 'COMMA')}">0</span>đ</td>
                         <td th:text="${r.capacity}">2</td>
-                        <td><a class="btn btn-sm" th:href="@{/homestays/{id}(id=${r.homestay.id})}">Xem &amp; đặt</a></td>
+                        <td>
+                            <a class="btn btn-sm btn-book" th:href="@{/bookings/confirm(roomId=${r.id},checkIn=${suggestion.checkIn()},checkOut=${suggestion.checkOut()},guests=${suggestion.guests()})}">Đặt ngay</a>
+                            <a class="btn btn-sm btn-outline" th:href="@{/homestays/{id}(id=${r.homestay.id})}">Xem</a>
+                        </td>
                     </tr>
                     </tbody>
                 </table>

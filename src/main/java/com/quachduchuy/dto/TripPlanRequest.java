@@ -1,5 +1,8 @@
 package com.quachduchuy.dto;
 
+import jakarta.validation.constraints.FutureOrPresent;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Max;
@@ -17,6 +20,11 @@ public class TripPlanRequest {
     @NotBlank(message = "Bạn muốn đi đâu?")
     @Size(max = 100, message = "Điểm đến tối đa 100 ký tự")
     private String destination;
+
+    @NotNull(message = "Chọn ngày đi")
+    @FutureOrPresent(message = "Ngày đi không được ở quá khứ")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate startDate = LocalDate.now().plusDays(7);
 
     @Min(value = 1, message = "Ít nhất 1 ngày")
     @Max(value = 14, message = "Tối đa 14 ngày")

@@ -91,6 +91,24 @@
             <section class="block" id="reviews" style="scroll-margin-top:90px">
                 <h2>Đánh giá của khách</h2>
                 <p class="muted" th:if="${#lists.isEmpty(homestay.reviews)}">Chưa có đánh giá nào.</p>
+                <div class="card summary" th:if="${reviewSummary != null}">
+                    <div class="summary-head">
+                        <h3><svg class="ic"><use href="#i-spark"/></svg> Khách nói gì</h3>
+                        <span class="badge badge-paid" th:if="${reviewSummary.fromAi()}">Tóm tắt bởi AI</span>
+                        <span class="badge" th:unless="${reviewSummary.fromAi()}">Trích từ đánh giá</span>
+                    </div>
+                    <p class="muted small" th:text="${reviewSummary.positivePercent()} + '% trong ' + ${reviewSummary.total()} + ' đánh giá từ 4 sao trở lên'"></p>
+                    <div class="pros-cons">
+                        <div th:if="${!#lists.isEmpty(reviewSummary.praise())}">
+                            <h4 class="pros">Khách khen</h4>
+                            <ul><li th:each="item : ${reviewSummary.praise()}" th:text="${item}"></li></ul>
+                        </div>
+                        <div th:if="${!#lists.isEmpty(reviewSummary.complaints())}">
+                            <h4 class="cons">Cần lưu ý</h4>
+                            <ul><li th:each="item : ${reviewSummary.complaints()}" th:text="${item}"></li></ul>
+                        </div>
+                    </div>
+                </div>
                 <article class="card review" th:each="r : ${homestay.reviews}">
                     <span class="avatar" th:text="${#strings.toUpperCase(#strings.substring(r.user.fullName, 0, 1))}">K</span>
                     <div>
