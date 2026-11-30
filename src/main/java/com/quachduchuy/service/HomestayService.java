@@ -27,6 +27,10 @@ public class HomestayService {
 
     private static final BigDecimal NO_PRICE_LIMIT = new BigDecimal("999999999999");
 
+    // cùng giới hạn với RoomForm
+    private static final BigDecimal MIN_PRICE = new BigDecimal("10000");
+    private static final BigDecimal MAX_PRICE = new BigDecimal("999999999");
+
     private final HomestayRepository homestayRepository;
     private final RoomRepository roomRepository;
 
@@ -138,6 +142,16 @@ public class HomestayService {
     public void updateRoom(User currentUser, Long roomId, RoomForm form) {
         Room r = getOwnedRoom(currentUser, roomId);
         copyForm(form, r);
+    }
+
+    @Transactional
+    public void updateRoomPrice(User currentUser, Long roomId, BigDecimal price) {
+        Room room = getOwnedRoom(currentUser, roomId);
+        if (price == null || price.compareTo(MIN_PRICE) < 0 || price.compareTo(MAX_PRICE) > 0
+                || price.stripTrailingZeros().scale() > 0) {
+            throw new BusinessException("Giá phải là số nguyên từ 10.000đ đến 999.999.999đ");
+        }
+        room.setPricePerNight(price);
     }
 
     @Transactional

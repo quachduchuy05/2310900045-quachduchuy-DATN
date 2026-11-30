@@ -4,6 +4,35 @@
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 <main class="container">
+    <div class="form-medium" th:if="${success != null or error != null}">
+        <div th:replace="~{fragments/layout :: flash}"></div>
+    </div>
+
+    <!-- Giá thuộc về từng phòng nên được sửa riêng, ngoài biểu mẫu thông tin homestay -->
+    <div class="card form-medium" th:if="${homestayId != null and rooms != null}">
+        <div class="price-head">
+            <h3>Phòng và giá</h3>
+            <a class="btn btn-sm btn-book" th:href="@{/host/homestays/{id}/rooms/new(id=${homestayId})}">+ Thêm phòng</a>
+        </div>
+        <p class="muted" th:if="${#lists.isEmpty(rooms)}">
+            Homestay chưa có phòng nên chưa có giá. Hãy thêm phòng để khách có thể đặt.
+        </p>
+        <div class="price-row" th:each="r : ${rooms}">
+            <div>
+                <b th:text="${r.name}">Phòng</b>
+                <div class="muted small" th:text="'Tối đa ' + ${r.capacity} + ' khách' + (${r.available} ? '' : ' · Tạm ngưng')"></div>
+            </div>
+            <form th:action="@{/host/rooms/{id}/price(id=${r.id})}" method="post">
+                <input type="number" name="price" th:value="${r.pricePerNight.toBigInteger()}" min="10000" max="999999999"
+                       step="1000" required th:attr="aria-label='Giá mỗi đêm của ' + ${r.name}">
+                <span class="muted small">đ / đêm</span>
+                <button type="submit" class="btn btn-sm">Lưu giá</button>
+            </form>
+            <a class="btn btn-sm btn-outline" th:href="@{/host/rooms/{id}/edit(id=${r.id})}">Sửa phòng</a>
+        </div>
+        <p class="muted small" th:unless="${#lists.isEmpty(rooms)}">Giá mới chỉ áp dụng cho đơn đặt từ bây giờ, đơn cũ giữ nguyên.</p>
+    </div>
+
     <div class="card form-medium">
         <h2 th:text="${homestayId == null} ? 'Thêm homestay' : 'Sửa homestay'">Homestay</h2>
 
