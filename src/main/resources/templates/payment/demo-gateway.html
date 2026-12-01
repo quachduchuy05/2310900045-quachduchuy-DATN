@@ -11,13 +11,22 @@
         <p>Mã giao dịch: <b th:text="${payment.txnRef}">123_456</b></p>
         <div class="pay-amount" th:text="${#numbers.formatDecimal(payment.amount, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</div>
 
+        <p class="countdown-line">Thời gian còn lại <b class="countdown" th:attr="data-countdown=${secondsLeft}">--:--</b></p>
         <form th:action="@{/payment/demo-gateway}" method="post">
             <input type="hidden" name="txnRef" th:value="${payment.txnRef}">
-            <button type="submit" name="success" value="true" class="btn btn-ok btn-lg btn-block" style="margin-bottom:12px">Thanh toán thành công</button>
-            <button type="submit" name="success" value="false" class="btn btn-danger btn-block">Hủy giao dịch</button>
+            <button type="submit" name="success" value="true" class="btn btn-ok btn-lg btn-block" style="margin-bottom:20px">Thanh toán thành công</button>
+            <label>Hoặc mô phỏng thất bại
+                <select name="code">
+                    <option value="24">Khách hủy giao dịch</option>
+                    <option value="51">Không đủ số dư</option>
+                    <option value="13">Sai mã OTP</option>
+                </select>
+            </label>
+            <button type="submit" name="success" value="false" class="btn btn-danger btn-block">Thanh toán thất bại</button>
         </form>
     </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<script th:src="@{/js/payment.js}"></script>
 </body>
 </html>

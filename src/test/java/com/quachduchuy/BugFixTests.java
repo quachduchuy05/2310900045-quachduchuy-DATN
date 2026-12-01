@@ -38,6 +38,7 @@ class BugFixTests {
     @Autowired MockMvc mvc;
     @Autowired BookingService bookingService;
     @Autowired PaymentService paymentService;
+    @Autowired com.quachduchuy.repository.RefundRepository refundRepository;
     @Autowired BookingRepository bookingRepository;
     @Autowired PaymentRepository paymentRepository;
     @Autowired ReviewRepository reviewRepository;
@@ -62,6 +63,7 @@ class BugFixTests {
     void clean() {
         reviewRepository.deleteAll();
         paymentRepository.deleteAll();
+        refundRepository.deleteAll();
         bookingRepository.deleteAll();
         userRepository.findByEmail("host@staygo.vn").ifPresent(h -> {
             h.setEnabled(true);

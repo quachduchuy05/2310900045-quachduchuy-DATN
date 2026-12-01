@@ -7,9 +7,9 @@ Website đặt phòng homestay tại Việt Nam, tích hợp trợ lý du lịch
 | Vai trò | Chức năng chính |
 |---|---|
 | **Khách vãng lai** | Xem và tìm homestay theo từ khóa, ngày còn phòng, số khách, giá; tìm bằng câu nói tự nhiên; xem đánh giá; đăng ký, đăng nhập (mật khẩu hoặc Google) |
-| **Khách (USER)** | Đặt phòng, xem tổng tiền trước khi xác nhận; thanh toán VNPay hoặc chuyển khoản QR; hủy đơn chờ thanh toán; xem lịch sử giao dịch; đánh giá sau khi ở; lập lịch trình bằng AI; sửa hồ sơ, đổi mật khẩu; xin làm chủ nhà |
+| **Khách (USER)** | Đặt phòng, xem tổng tiền trước khi xác nhận; thanh toán VNPay hoặc chuyển khoản QR; hủy đơn (đơn đã thanh toán được hoàn tiền theo chính sách); đếm ngược thời gian giữ phòng; xem lịch sử giao dịch, lý do thất bại và in biên lai; đánh giá sau khi ở; lập lịch trình bằng AI; sửa hồ sơ, đổi mật khẩu; xin làm chủ nhà |
 | **Chủ nhà (HOST)** | Đăng homestay (chờ Admin duyệt); quản lý phòng, giá và ảnh; theo dõi đơn, doanh thu, giao dịch; cập nhật trạng thái đơn |
-| **Quản trị (ADMIN)** | Thống kê; duyệt yêu cầu làm chủ nhà; duyệt hoặc từ chối bài đăng homestay; khóa tài khoản, đổi vai trò; ẩn homestay; xử lý đơn; xác nhận chuyển khoản; xóa đánh giá vi phạm; xem mọi giao dịch |
+| **Quản trị (ADMIN)** | Thống kê; duyệt yêu cầu làm chủ nhà; duyệt hoặc từ chối bài đăng homestay; khóa tài khoản, đổi vai trò; ẩn homestay; xử lý đơn; xác nhận chuyển khoản; xác nhận đã hoàn tiền; xóa đánh giá vi phạm; xem mọi giao dịch |
 
 Sơ đồ use case, ERD, trạng thái đơn và các luồng nghiệp vụ: [docs/so-do.md](docs/so-do.md).
 
@@ -65,7 +65,7 @@ Mật khẩu đều là `123456`. **Không dùng khi đưa website lên mạng.*
 |---|---|---|
 | Gemini AI | `gemini.api-key` | Tìm kiếm dùng bộ quy tắc, lịch trình dùng bản mẫu, đánh giá hiện đoạn trích |
 | Đăng nhập Google | `app.google.client-id`, `app.google.client-secret` | Nút Google tắt |
-| Chuyển khoản QR | `vietqr.bank`, `vietqr.account-number`, `vietqr.account-name` | Ẩn nút QR |
+| Chuyển khoản QR | `vietqr.bank`, `vietqr.account-number`, `vietqr.account-name` | Hiện **mã QR mô phỏng**, không chuyển được tiền (tắt bằng `vietqr.demo=false`; tự tắt khi VNPay đã cấu hình) |
 | VNPay | `vnpay.tmn-code`, `vnpay.hash-secret` | Dùng **cổng thanh toán giả lập** |
 
 - Gemini: lấy khóa tại https://aistudio.google.com/apikey
@@ -82,6 +82,8 @@ Trong [application.properties](src/main/resources/application.properties):
 |---|---|---|
 | `booking.pending-expire-minutes` | 15 | Thời gian giữ phòng chờ thanh toán |
 | `booking.max-pending-per-user` | 3 | Số đơn chờ thanh toán tối đa của một khách |
+| `booking.refund.full-days` | 3 | Khách hủy đơn đã thanh toán trước ngày nhận phòng từ số ngày này được hoàn 100% |
+| `booking.refund.partial-percent` | 50 | Phần trăm hoàn khi hủy muộn hơn; từ ngày nhận phòng không tự hủy được |
 | `ai.max-calls-per-hour` | 20 | Số lần gọi AI mỗi người mỗi giờ (tìm kiếm, lịch trình) |
 | `app.upload-dir` | `uploads` | Thư mục lưu ảnh tải lên (cần sao lưu riêng) |
 
@@ -123,5 +125,5 @@ docs/           Sơ đồ
 
 - Chưa có quên mật khẩu, gửi email, giới hạn số lần đăng nhập sai.
 - Chuyển khoản QR cần quản trị viên xác nhận thủ công.
-- Chưa có quy trình hoàn tiền; hệ thống chỉ ghi chú đơn cần hoàn.
+- Hoàn tiền do Admin chuyển thủ công rồi đánh dấu; chưa gọi API hoàn tiền của VNPay. Phần phí giữ lại khi khách hủy muộn chưa tính vào doanh thu.
 - Danh sách chưa phân trang.

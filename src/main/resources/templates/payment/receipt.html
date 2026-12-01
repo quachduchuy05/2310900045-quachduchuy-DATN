@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Biên lai thanh toán')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <div class="receipt-actions no-print">
+        <a class="back-link" th:href="@{/bookings/{id}(id=${booking.id})}"><svg class="ic"><use href="#i-back"/></svg>Đơn đặt phòng</a>
+        <button type="button" class="btn" data-print>In hoặc lưu PDF</button>
+    </div>
+
+    <article class="card receipt">
+        <h1>Phiếu xác nhận thanh toán</h1>
+        <p class="muted">Staygo · Đơn #<span th:text="${booking.id}">1</span> ·
+            <span th:replace="~{fragments/layout :: bookingStatus(${booking.status})}"></span></p>
+        <div class="alert alert-info" th:if="${testPayment}">
+            Giao dịch THỬ NGHIỆM, không có tiền thật được chuyển.
+        </div>
+
+        <dl class="lines">
+            <div><dt>Khách</dt><dd th:text="${booking.user.fullName} + ' · ' + ${booking.user.email}"></dd></div>
+            <div><dt>Homestay</dt><dd th:text="${booking.room.homestay.name}"></dd></div>
+            <div><dt>Địa chỉ</dt><dd th:text="${booking.room.homestay.address}"></dd></div>
+            <div><dt>Phòng</dt><dd th:text="${booking.room.name}"></dd></div>
+            <div><dt>Nhận phòng</dt><dd th:text="${#temporals.format(booking.checkIn, 'dd/MM/yyyy')}"></dd></div>
+            <div><dt>Trả phòng</dt><dd th:text="${#temporals.format(booking.checkOut, 'dd/MM/yyyy')}"></dd></div>
+            <div><dt>Số đêm, số khách</dt><dd th:text="${booking.nights} + ' đêm, ' + ${booking.guests} + ' khách'"></dd></div>
+            <div class="grand"><dt>Tiền phòng</dt>
+                <dd class="price total" th:text="${#numbers.formatDecimal(booking.totalPrice, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</dd></div>
+        </dl>
+
+        <h3>Giao dịch đã nhận</h3>
+        <p class="muted" th:if="${#lists.isEmpty(payments)}">Quản trị viên ghi nhận thanh toán ngoài hệ thống.</p>
+        <dl class="lines" th:each="p : ${payments}">
+            <div><dt>Mã giao dịch</dt><dd th:text="${p.txnRef}"></dd></div>
+            <div><dt>Phương thức</dt><dd th:text="${p.methodName}"></dd></div>
+            <div><dt>Thời gian</dt><dd th:text="${#temporals.format(p.paidAt, 'HH:mm dd/MM/yyyy')}"></dd></div>
+            <div><dt>Số tiền</dt><dd th:text="${#numbers.formatDecimal(p.amount, 0, 'POINT', 0, 'COMMA')} + 'đ'"></dd></div>
+        </dl>
+
+        <th:block th:if="${!#lists.isEmpty(refunds)}">
+            <h3>Hoàn tiền</h3>
+            <dl class="lines">
+                <div th:each="f : ${refunds}">
+                    <dt th:text="${f.completed} ? 'Đã hoàn ngày ' + ${#temporals.format(f.completedAt, 'dd/MM/yyyy')} : 'Đang chờ hoàn'"></dt>
+                    <dd th:text="${#numbers.formatDecimal(f.amount, 0, 'POINT', 0, 'COMMA')} + 'đ'"></dd>
+                </div>
+            </dl>
+        </th:block>
+
+        <p class="muted small">Phiếu in lúc <span th:text="${#temporals.format(#temporals.createNow(), 'HH:mm dd/MM/yyyy')}"></span>.
+            Đây không phải hóa đơn giá trị gia tăng.</p>
+    </article>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script th:src="@{/js/payment.js}"></script>
+</body>
+</html>

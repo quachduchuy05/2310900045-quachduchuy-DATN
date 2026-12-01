@@ -10,31 +10,59 @@
 
     <div class="checkout">
         <section class="card center">
-            <img class="qr-img" th:src="${qrUrl}" alt="Mã QR chuyển khoản" referrerpolicy="no-referrer">
-            <p class="muted small">Mở ứng dụng ngân hàng, chọn quét mã QR. Số tiền và nội dung đã được điền sẵn.</p>
+            <div class="qr-ticket">
+                <div class="qr-ticket-head">
+                    <span class="qr-brand">Staygo Pay</span>
+                    <span class="qr-tag" th:if="${account.demo}">Mô phỏng</span>
+                    <span class="qr-tag" th:unless="${account.demo}">VietQR</span>
+                </div>
+                <img class="qr-img" th:classappend="${account.demo} ? 'qr-img-local'" th:src="${qrUrl}"
+                     alt="Mã QR chuyển khoản" referrerpolicy="no-referrer">
+                <div class="qr-ticket-foot">
+                    <b th:text="${#numbers.formatDecimal(booking.totalPrice, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</b>
+                    <span th:text="${content}">STAYGO 1</span>
+                </div>
+            </div>
+            <p class="muted small" th:unless="${account.demo}">Mở ứng dụng ngân hàng, chọn quét mã QR. Số tiền và nội dung đã được điền sẵn.</p>
+            <p class="muted small" th:if="${account.demo}">Mã dùng để trình diễn: quét bằng điện thoại chỉ hiện nội dung đơn,
+                <b>không chuyển được tiền</b>.</p>
         </section>
 
         <aside class="card">
             <dl class="lines">
                 <div><dt>Ngân hàng</dt><dd th:text="${account.bank}">MB</dd></div>
-                <div><dt>Số tài khoản</dt><dd th:text="${account.accountNumber}">0000</dd></div>
+                <div><dt>Số tài khoản</dt><dd><span th:text="${account.accountNumber}">0000</span>
+                    <button type="button" class="copy-btn" th:attr="data-copy=${account.accountNumber}">Chép</button></dd></div>
                 <div><dt>Chủ tài khoản</dt><dd th:text="${account.accountName}">TEN</dd></div>
-                <div><dt>Nội dung</dt><dd th:text="${content}">STAYGO 1</dd></div>
+                <div><dt>Nội dung</dt><dd><span th:text="${content}">STAYGO 1</span>
+                    <button type="button" class="copy-btn" th:attr="data-copy=${content}">Chép</button></dd></div>
                 <div class="grand"><dt>Số tiền</dt>
-                    <dd class="price total" th:text="${#numbers.formatDecimal(booking.totalPrice, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</dd></div>
+                    <dd class="price total"><span th:text="${#numbers.formatDecimal(booking.totalPrice, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</span>
+                        <button type="button" class="copy-btn" th:attr="data-copy=${booking.totalPrice.toBigInteger()}">Chép</button></dd></div>
             </dl>
-            <div class="alert alert-info">
+            <div class="alert alert-info" th:if="${account.demo}">
+                Đây là thanh toán mô phỏng, <b>đừng chuyển tiền thật</b>. Bấm nút bên dưới trước
+                <b th:text="${#temporals.format(deadline, 'HH:mm dd/MM/yyyy')}">hạn</b>,
+                đơn được xác nhận khi quản trị viên duyệt.
+            </div>
+            <div class="alert alert-info" th:unless="${account.demo}">
                 Giữ đúng <b>nội dung chuyển khoản</b>. Hãy chuyển trước
                 <b th:text="${#temporals.format(deadline, 'HH:mm dd/MM/yyyy')}">hạn</b> rồi bấm nút bên dưới.
                 Đơn được xác nhận sau khi quản trị viên thấy tiền về tài khoản.
             </div>
+            <p class="countdown-line">Thời gian còn lại <b class="countdown" th:attr="data-countdown=${secondsLeft}">--:--</b></p>
+            <div class="alert alert-error" data-expired hidden>
+                Đã hết thời gian giữ phòng. Nếu bạn đã chuyển tiền, hãy liên hệ quản trị viên.
+            </div>
+            <div th:data-poll="@{/bookings/{id}/state(id=${booking.id})}" data-state="PENDING"></div>
             <form th:action="@{/payment/qr/{id}/reported(id=${booking.id})}" method="post"
                   onsubmit="return confirm('Bạn đã chuyển khoản xong?')">
-                <button type="submit" class="btn btn-ok btn-lg btn-block"><svg class="ic"><use href="#i-check"/></svg>Tôi đã chuyển khoản</button>
+                <button type="submit" class="btn btn-ok btn-lg btn-block" data-pay-action><svg class="ic"><use href="#i-check"/></svg>Tôi đã chuyển khoản</button>
             </form>
         </aside>
     </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<script th:src="@{/js/payment.js}"></script>
 </body>
 </html>

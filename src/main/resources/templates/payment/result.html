@@ -12,16 +12,28 @@
         <th:block th:if="${payment.status.name() != 'SUCCESS'}">
             <div class="status-icon fail"><svg class="ic"><use href="#i-x"/></svg></div>
             <h2>Thanh toán không thành công</h2>
-            <p class="muted">Mã phản hồi: <span th:text="${payment.responseCode}">24</span></p>
+            <p class="alert alert-error" th:text="${payment.failureReason}">Lý do</p>
+            <p class="muted small">Mã phản hồi: <span th:text="${payment.responseCode}">24</span></p>
         </th:block>
 
         <p>Đơn <b th:text="'#' + ${booking.id}">#1</b> ·
             <span th:replace="~{fragments/layout :: bookingStatus(${booking.status})}"></span></p>
         <div class="pay-amount" th:text="${#numbers.formatDecimal(payment.amount, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</div>
         <p class="muted" th:text="'Mã giao dịch: ' + ${payment.txnRef}"></p>
+        <p class="muted small">
+            <span th:text="${payment.methodName}">VNPay</span>
+            <span th:if="${!#strings.isEmpty(payment.bankCode) and !payment.test}" th:text="' · ngân hàng ' + ${payment.bankCode}"></span>
+            <span th:if="${payment.paidAt != null}" th:text="' · ' + ${#temporals.format(payment.paidAt, 'HH:mm dd/MM/yyyy')}"></span>
+        </p>
         <p class="alert alert-error" th:if="${!#strings.isEmpty(booking.note) and #strings.contains(booking.note, 'HOÀN TIỀN')}"
            th:text="${booking.note}"></p>
 
+        <form th:if="${payment.status.name() != 'SUCCESS' and booking.status.name() == 'PENDING' and !booking.awaitingTransferCheck}"
+              th:action="@{/payment/create/{id}(id=${booking.id})}" method="post" style="margin-bottom:12px">
+            <button type="submit" class="btn btn-ok btn-lg btn-block">Thử thanh toán lại</button>
+        </form>
+        <a class="btn btn-outline btn-lg btn-block" th:if="${payment.status.name() == 'SUCCESS'}" style="margin-bottom:12px"
+           th:href="@{/bookings/{id}/receipt(id=${booking.id})}">Xem biên lai</a>
         <a class="btn btn-lg btn-block" th:href="@{/bookings/{id}(id=${booking.id})}">Xem đơn đặt phòng</a>
     </div>
 </main>

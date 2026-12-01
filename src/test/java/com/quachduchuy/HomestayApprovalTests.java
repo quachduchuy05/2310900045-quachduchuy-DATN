@@ -48,6 +48,7 @@ class HomestayApprovalTests {
     @Autowired BookingService bookingService;
     @Autowired HomestayRepository homestayRepository;
     @Autowired RoomRepository roomRepository;
+    @Autowired com.quachduchuy.repository.RefundRepository refundRepository;
     @Autowired BookingRepository bookingRepository;
     @Autowired UserRepository userRepository;
     @Autowired PasswordEncoder passwordEncoder;
@@ -77,6 +78,7 @@ class HomestayApprovalTests {
 
     @AfterEach
     void clean() {
+        refundRepository.deleteAll();
         bookingRepository.deleteAll();
         homestayRepository.deleteById(id);
     }

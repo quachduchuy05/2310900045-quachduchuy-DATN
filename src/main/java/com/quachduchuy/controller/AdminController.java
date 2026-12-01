@@ -1,6 +1,7 @@
 package com.quachduchuy.controller;
 
 import com.quachduchuy.service.PaymentService;
+import com.quachduchuy.service.RefundService;
 import com.quachduchuy.service.ReviewService;
 import com.quachduchuy.entity.BookingStatus;
 import com.quachduchuy.entity.Role;
@@ -26,6 +27,7 @@ public class AdminController {
     private final BookingService bookingService;
     private final ReviewService reviewService;
     private final PaymentService paymentService;
+    private final RefundService refundService;
 
     @GetMapping
     public String dashboard(Model model) {
@@ -42,6 +44,7 @@ public class AdminController {
         model.addAttribute("transfers", paymentService.pendingTransfers());
         model.addAttribute("hostRequests", userService.pendingHostRequests());
         model.addAttribute("pendingHomestays", homestayService.findPendingApproval());
+        model.addAttribute("pendingRefunds", refundService.findPending());
         return "admin/dashboard";
     }
 
@@ -113,6 +116,13 @@ public class AdminController {
     public String rejectTransfer(@PathVariable Long paymentId, RedirectAttributes redirect) {
         paymentService.resolveTransfer(paymentId, false);
         redirect.addFlashAttribute("success", "Đã hủy đơn vì không nhận được tiền");
+        return "redirect:/admin";
+    }
+
+    @PostMapping("/refunds/{id}/complete")
+    public String completeRefund(@PathVariable Long id, @RequestParam String reference, RedirectAttributes redirect) {
+        refundService.complete(id, reference);
+        redirect.addFlashAttribute("success", "Đã ghi nhận hoàn tiền");
         return "redirect:/admin";
     }
 

@@ -103,7 +103,8 @@
                 <thead><tr><th>Nội dung CK</th><th>Khách</th><th>Homestay / Phòng</th><th>Số tiền</th><th>Báo lúc</th><th></th></tr></thead>
                 <tbody>
                 <tr th:each="p : ${transfers}">
-                    <td><b th:text="'STAYGO ' + ${p.booking.id}">STAYGO 1</b></td>
+                    <td><b th:text="'STAYGO ' + ${p.booking.id}">STAYGO 1</b>
+                        <div th:if="${p.test}"><span class="badge">Mô phỏng</span></div></td>
                     <td th:text="${p.booking.user.fullName}">Khách</td>
                     <td th:text="${p.booking.room.homestay.name} + ' - ' + ${p.booking.room.name}"></td>
                     <td class="price" th:text="${#numbers.formatDecimal(p.amount, 0, 'POINT', 0, 'COMMA')} + 'đ'"></td>
@@ -116,6 +117,35 @@
                         <form th:action="@{/admin/transfers/{id}/reject(id=${p.id})}" method="post"
                               onsubmit="return confirm('Không nhận được tiền và hủy đơn này?')">
                             <button type="submit" class="btn btn-sm btn-danger">Không nhận được</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
+
+    <th:block th:if="${!#lists.isEmpty(pendingRefunds)}">
+        <h3 class="table-title">Hoàn tiền chờ xử lý <span class="badge badge-pending" th:text="${#lists.size(pendingRefunds)}">0</span></h3>
+        <p class="muted small">Chuyển tiền cho khách trước, sau đó ghi mã giao dịch và xác nhận.</p>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Đơn</th><th>Khách</th><th>Số tiền</th><th>Lý do</th><th>Tài khoản nhận</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="f : ${pendingRefunds}">
+                    <td><b th:text="'#' + ${f.booking.id}">#1</b><br><span class="muted small" th:text="${f.booking.room.homestay.name}"></span></td>
+                    <td><span th:text="${f.booking.user.fullName}">Khách</span><br><span class="muted small" th:text="${f.booking.user.email}"></span></td>
+                    <td class="price" th:text="${#numbers.formatDecimal(f.amount, 0, 'POINT', 0, 'COMMA')} + 'đ'"></td>
+                    <td><span th:text="${f.reason}"></span><br><span class="muted small" th:text="${#temporals.format(f.createdAt, 'dd/MM/yyyy HH:mm')}"></span></td>
+                    <td>
+                        <span th:if="${f.receiverAccount != null}" th:text="${f.receiverAccount}"></span>
+                        <span class="muted" th:if="${f.receiverAccount == null}">Khách chưa gửi</span>
+                    </td>
+                    <td>
+                        <form th:action="@{/admin/refunds/{id}/complete(id=${f.id})}" method="post" style="display:flex;gap:6px"
+                              onsubmit="return confirm('Bạn đã chuyển tiền cho khách?')">
+                            <input type="text" name="reference" maxlength="100" required placeholder="Mã giao dịch" aria-label="Mã giao dịch hoàn tiền">
+                            <button type="submit" class="btn btn-sm btn-ok" style="flex:none;white-space:nowrap">Đã hoàn tiền</button>
                         </form>
                     </td>
                 </tr>
@@ -208,6 +238,7 @@
                 <td>
                     <span th:replace="~{fragments/layout :: bookingStatus(${b.status})}"></span>
                     <div class="muted" style="font-size:.8rem" th:if="${!#strings.isEmpty(b.note)}" th:text="${b.note}"></div>
+                    <div th:replace="~{fragments/layout :: refundBadges(${b.refunds})}"></div>
                 </td>
                 <td>
                     <span class="muted small" th:if="${b.awaitingTransferCheck}">Chờ xác nhận chuyển khoản</span>

@@ -2,6 +2,7 @@ package com.quachduchuy.controller;
 
 import com.quachduchuy.entity.Payment;
 import com.quachduchuy.entity.PaymentStatus;
+import com.quachduchuy.entity.Refund;
 import com.quachduchuy.service.PaymentService;
 import com.quachduchuy.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -51,8 +52,17 @@ public class PaymentHistoryController {
         model.addAttribute("successCount", successful.size());
         model.addAttribute("successAmount",
                 successful.stream().map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
+        List<Refund> refunds = all.stream().map(Payment::getBooking).distinct()
+                .flatMap(b -> b.getRefunds().stream()).toList();
+        model.addAttribute("refundedAmount", sum(refunds, true));
+        model.addAttribute("waitingRefundAmount", sum(refunds, false));
         model.addAttribute("payments",
                 status == null ? all : all.stream().filter(p -> p.getStatus() == status).toList());
         return "payment/history";
+    }
+
+    private BigDecimal sum(List<Refund> refunds, boolean completed) {
+        return refunds.stream().filter(f -> f.isCompleted() == completed)
+                .map(Refund::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

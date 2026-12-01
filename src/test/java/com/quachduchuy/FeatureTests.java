@@ -39,6 +39,7 @@ class FeatureTests {
     @Autowired MockMvc mvc;
     @Autowired BookingService bookingService;
     @Autowired com.quachduchuy.service.PaymentService paymentService;
+    @Autowired com.quachduchuy.repository.RefundRepository refundRepository;
     @Autowired BookingRepository bookingRepository;
     @Autowired PaymentRepository paymentRepository;
     @Autowired ReviewRepository reviewRepository;
@@ -55,6 +56,7 @@ class FeatureTests {
     void reset() {
         reviewRepository.deleteAll();
         paymentRepository.deleteAll();
+        refundRepository.deleteAll();
         bookingRepository.deleteAll();
         for (User u : userRepository.findAll()) {
             u.setEnabled(true);

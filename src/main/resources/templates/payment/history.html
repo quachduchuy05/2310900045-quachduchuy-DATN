@@ -26,6 +26,12 @@
             <span class="ico-box coral"><svg class="ic"><use href="#i-wallet"/></svg></span>
             <div><div class="muted">Tổng tiền thành công</div><div class="num" th:text="${#numbers.formatDecimal(successAmount, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</div></div>
         </div>
+        <div class="stat">
+            <span class="ico-box amber"><svg class="ic"><use href="#i-back"/></svg></span>
+            <div><div class="muted">Đã hoàn lại</div><div class="num" th:text="${#numbers.formatDecimal(refundedAmount, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</div>
+                <div class="muted small" th:if="${waitingRefundAmount.signum() > 0}"
+                     th:text="'Chờ hoàn ' + ${#numbers.formatDecimal(waitingRefundAmount, 0, 'POINT', 0, 'COMMA')} + 'đ'"></div></div>
+        </div>
     </div>
 
     <form th:action="@{${path}}" method="get" class="filter-bar">
@@ -44,14 +50,14 @@
             <thead>
             <tr>
                 <th>Mã giao dịch</th><th>Thời gian</th><th>Đơn / Phòng</th>
-                <th th:if="${!mine}">Khách</th><th>Số tiền</th><th>Ngân hàng</th><th>Trạng thái</th>
+                <th th:if="${!mine}">Khách</th><th>Số tiền</th><th>Phương thức</th><th>Trạng thái</th>
             </tr>
             </thead>
             <tbody>
             <tr th:each="p : ${payments}">
                 <td>
                     <span th:text="${p.txnRef}">1_123</span>
-                    <div class="muted small" th:if="${!#strings.isEmpty(p.vnpTransactionNo)}" th:text="'VNPay: ' + ${p.vnpTransactionNo}"></div>
+                    <div class="muted small" th:if="${!#strings.isEmpty(p.vnpTransactionNo) and !p.test}" th:text="'VNPay: ' + ${p.vnpTransactionNo}"></div>
                 </td>
                 <td th:text="${#temporals.format(p.paidAt != null ? p.paidAt : p.createdAt, 'dd/MM/yyyy HH:mm')}"></td>
                 <td>
@@ -61,14 +67,17 @@
                 </td>
                 <td th:if="${!mine}" th:text="${p.booking.user.fullName}">Khách</td>
                 <td class="price"><span th:text="${#numbers.formatDecimal(p.amount, 0, 'POINT', 0, 'COMMA')}">0</span>đ</td>
-                <td th:text="${p.bankCode} ?: '—'"></td>
+                <td>
+                    <span th:text="${p.methodName}">VNPay</span>
+                    <div class="muted small" th:if="${!#strings.isEmpty(p.bankCode) and !p.test}" th:text="${p.bankCode}"></div>
+                </td>
                 <td>
                     <span class="badge badge-pending" th:if="${p.method == 'QR' and p.status.name() == 'PENDING'}">Chờ xác nhận</span>
                     <th:block th:unless="${p.method == 'QR' and p.status.name() == 'PENDING'}"><span th:replace="~{fragments/layout :: paymentStatus(${p.status})}"></span></th:block>
-                    <div class="field-error"
-                         th:if="${p.status.name() == 'SUCCESS' and p.booking.note != null and #strings.contains(p.booking.note, 'CẦN HOÀN TIỀN')}">
-                        Đơn có khoản cần hoàn tiền
-                    </div>
+                    <div class="muted small" th:if="${p.failureReason != null}" th:text="${p.failureReason}"></div>
+                    <th:block th:if="${p.status.name() == 'SUCCESS'}">
+                        <div th:replace="~{fragments/layout :: refundBadges(${p.booking.refunds})}"></div>
+                    </th:block>
                 </td>
             </tr>
             </tbody>

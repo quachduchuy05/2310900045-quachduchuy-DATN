@@ -15,10 +15,13 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -47,12 +50,21 @@ public class BookingService {
     private final BookingRepository bookingRepository;
     private final RoomRepository roomRepository;
     private final UserRepository userRepository;
+    private final RefundService refundService;
 
     @Value("${booking.pending-expire-minutes:15}")
     private int pendingExpireMinutes;
 
     @Value("${booking.max-pending-per-user:3}")
     private int maxPendingPerUser;
+
+    /** Khách hủy trước ngày nhận phòng ít nhất bấy nhiêu ngày thì được hoàn đủ. */
+    @Value("${booking.refund.full-days:3}")
+    private int fullRefundDays;
+
+    /** Phần trăm được hoàn khi hủy muộn hơn (nhưng vẫn trước ngày nhận phòng). */
+    @Value("${booking.refund.partial-percent:50}")
+    private int partialRefundPercent;
 
     // READ_COMMITTED: sau khi giành được khóa phải nhìn thấy đơn mà giao dịch trước vừa ghi
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -194,12 +206,62 @@ public class BookingService {
         lockBooking(bookingId);
         Booking b = getOwnedBooking(user, bookingId);
         if (b.getStatus() != BookingStatus.PENDING) {
-            throw new BusinessException("Chỉ hủy được đơn đang chờ thanh toán. Đơn đã thanh toán vui lòng liên hệ chủ nhà.");
+            throw new BusinessException("Chỉ hủy được đơn đang chờ thanh toán. Đơn đã thanh toán dùng mục hủy và hoàn tiền.");
         }
         if (b.isAwaitingTransferCheck()) {
             throw new BusinessException("Bạn đã báo chuyển khoản, đơn đang chờ xác nhận nên không tự hủy được");
         }
         b.setStatus(BookingStatus.CANCELLED);
+    }
+
+    /** Mức hoàn nếu khách hủy đơn đã thanh toán vào lúc này. */
+    public record RefundQuote(int percent, BigDecimal amount) {
+    }
+
+    /** Rỗng nếu khách không được tự hủy: đơn chưa thanh toán, hoặc đã tới ngày nhận phòng. */
+    public Optional<RefundQuote> refundQuote(Booking b) {
+        long daysLeft = ChronoUnit.DAYS.between(LocalDate.now(), b.getCheckIn());
+        if (b.getStatus() != BookingStatus.PAID || daysLeft < 1) {
+            return Optional.empty();
+        }
+        int percent = daysLeft >= fullRefundDays ? 100 : Math.max(0, Math.min(partialRefundPercent, 100));
+        BigDecimal amount = b.getTotalPrice().multiply(BigDecimal.valueOf(percent))
+                .divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN);
+        return Optional.of(new RefundQuote(percent, amount));
+    }
+
+    public int getFullRefundDays() {
+        return fullRefundDays;
+    }
+
+    public int getPartialRefundPercent() {
+        return partialRefundPercent;
+    }
+
+    /**
+     * Khách hủy đơn đã thanh toán: nhả phòng và tạo khoản chờ hoàn.
+     *
+     * @param expectedAmount số tiền khách đã thấy khi bấm hủy; mức hoàn đổi (ví dụ vừa qua nửa đêm) thì dừng lại
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public RefundQuote cancelPaidByUser(User user, Long bookingId, BigDecimal expectedAmount, String receiverAccount) {
+        lockBooking(bookingId);
+        Booking b = getOwnedBooking(user, bookingId);
+        RefundQuote quote = refundQuote(b).orElseThrow(() -> new BusinessException(
+                "Chỉ hủy được đơn đã thanh toán trước ngày nhận phòng. Vui lòng liên hệ chủ nhà."));
+        if (expectedAmount == null || expectedAmount.compareTo(quote.amount()) != 0) {
+            throw new BusinessException("Mức hoàn tiền đã thay đổi, vui lòng xem lại trước khi hủy");
+        }
+        b.setStatus(BookingStatus.CANCELLED);
+        if (quote.amount().signum() == 0) {
+            b.setNote(appendNote(b.getNote(), "Khách hủy đơn đã thanh toán, không được hoàn tiền"));
+        } else {
+            String account = refundService.checkAccount(receiverAccount);
+            String reason = "Khách hủy đơn đã thanh toán, hoàn " + quote.percent() + "%";
+            refundService.create(b, quote.amount(), reason, account);
+            b.setNote(appendNote(b.getNote(), reason + " - CẦN HOÀN TIỀN"));
+        }
+        return quote;
     }
 
     /** Host (chủ phòng) hoặc Admin đổi trạng thái đơn, ví dụ đánh dấu khách đã ở xong. */
@@ -225,8 +287,9 @@ public class BookingService {
         }
         if (b.getStatus() == BookingStatus.PAID && newStatus == BookingStatus.CANCELLED) {
             String canceller = manager.getRole() == Role.ADMIN ? "Admin" : "Chủ nhà";
-            b.setNote(appendNote(b.getNote(), canceller + " hủy đơn đã thanh toán - CẦN HOÀN TIỀN"));
-            log.warn("Booking {} đã thanh toán bị hủy, cần hoàn {}", b.getId(), b.getTotalPrice());
+            String reason = canceller + " hủy đơn đã thanh toán";
+            refundService.create(b, b.getTotalPrice(), reason, null); // bên cho thuê hủy thì hoàn đủ
+            b.setNote(appendNote(b.getNote(), reason + " - CẦN HOÀN TIỀN"));
         }
         b.setStatus(newStatus);
     }
@@ -234,6 +297,11 @@ public class BookingService {
     /** Hạn chót thanh toán của một đơn PENDING. */
     public LocalDateTime paymentDeadline(Booking b) {
         return b.getCreatedAt().plusMinutes(pendingExpireMinutes);
+    }
+
+    /** Số giây còn lại để thanh toán, 0 nếu đã quá hạn. */
+    public long secondsLeftToPay(Booking b) {
+        return Math.max(0, Duration.between(LocalDateTime.now(), paymentDeadline(b)).getSeconds());
     }
 
     /**

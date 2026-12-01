@@ -10,6 +10,13 @@ import com.quachduchuy.entity.User;
 import com.quachduchuy.exception.BusinessException;
 import com.quachduchuy.service.BookingService;
 import com.quachduchuy.service.HomestayService;
+import com.quachduchuy.service.RefundService;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import com.quachduchuy.entity.BookingStatus;
+import com.quachduchuy.entity.Payment;
+import com.quachduchuy.entity.PaymentStatus;
 import com.quachduchuy.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +40,7 @@ public class BookingController {
     private final ReviewService reviewService;
     private final PaymentService paymentService;
     private final VietQrSettings vietQrSettings;
+    private final RefundService refundService;
 
     /** Danh sách đơn của tôi. */
     @GetMapping
@@ -62,6 +70,7 @@ public class BookingController {
             return backUrl;
         }
         model.addAttribute("holdMinutes", bookingService.getPendingExpireMinutes());
+        addRefundPolicy(model);
         return "booking/confirm";
     }
 
@@ -94,10 +103,15 @@ public class BookingController {
         Booking booking = bookingService.getOwnedBooking(userService.getCurrentUser(principal), id);
         model.addAttribute("booking", booking);
         model.addAttribute("payments", paymentService.historyOfBooking(booking));
-        model.addAttribute("qrEnabled", vietQrSettings.isConfigured());
+        model.addAttribute("qrEnabled", vietQrSettings.isEnabled());
         model.addAttribute("deadline", bookingService.paymentDeadline(booking));
+        model.addAttribute("secondsLeft", bookingService.secondsLeftToPay(booking));
+        model.addAttribute("hasReceipt", hasReceipt(booking, paymentService.historyOfBooking(booking)));
         model.addAttribute("review", reviewService.findByBooking(booking));
         model.addAttribute("canReview", reviewService.canReview(booking));
+        model.addAttribute("refunds", refundService.findByBooking(booking));
+        model.addAttribute("refundQuote", bookingService.refundQuote(booking).orElse(null));
+        addRefundPolicy(model);
         return "booking/detail";
     }
 
@@ -112,6 +126,77 @@ public class BookingController {
             redirect.addFlashAttribute("success", "Cảm ơn bạn đã đánh giá!");
         }
         return "redirect:/bookings/" + id;
+    }
+
+    /** Trạng thái hiện tại, để trang đơn tự cập nhật khi đang chờ thanh toán. */
+    @GetMapping("/{id}/state")
+    @ResponseBody
+    public Map<String, String> state(@PathVariable Long id, Principal principal) {
+        Booking booking = bookingService.getOwnedBooking(userService.getCurrentUser(principal), id);
+        return Map.of("state", booking.isAwaitingTransferCheck() ? "AWAITING" : booking.getStatus().name());
+    }
+
+    /** Phiếu xác nhận thanh toán để in hoặc lưu PDF. */
+    @GetMapping("/{id}/receipt")
+    public String receipt(@PathVariable Long id, Principal principal, Model model) {
+        Booking booking = bookingService.getOwnedBooking(userService.getCurrentUser(principal), id);
+        List<Payment> history = paymentService.historyOfBooking(booking);
+        if (!hasReceipt(booking, history)) {
+            throw new BusinessException("Đơn này chưa có khoản thanh toán nào");
+        }
+        List<Payment> received = history.stream().filter(p -> p.getStatus() == PaymentStatus.SUCCESS).toList();
+        model.addAttribute("booking", booking);
+        model.addAttribute("payments", received);
+        model.addAttribute("testPayment", received.stream().anyMatch(Payment::isTest));
+        model.addAttribute("refunds", refundService.findByBooking(booking));
+        return "payment/receipt";
+    }
+
+    /** Đã nhận tiền: đơn đang ở trạng thái đã trả, hoặc từng có giao dịch thành công. */
+    private boolean hasReceipt(Booking booking, List<Payment> history) {
+        return booking.getStatus() == BookingStatus.PAID || booking.getStatus() == BookingStatus.COMPLETED
+                || history.stream().anyMatch(p -> p.getStatus() == PaymentStatus.SUCCESS);
+    }
+
+    /** Khách hủy đơn đã thanh toán và gửi tài khoản nhận tiền hoàn. */
+    @PostMapping("/{id}/cancel-paid")
+    public String cancelPaid(@PathVariable Long id,
+                             @RequestParam(required = false) BigDecimal expectedAmount,
+                             @RequestParam(required = false) String receiverAccount,
+                             Principal principal, RedirectAttributes redirect) {
+        User user = userService.getCurrentUser(principal);
+        bookingService.getOwnedBooking(user, id);
+        try {
+            BookingService.RefundQuote quote =
+                    bookingService.cancelPaidByUser(user, id, expectedAmount, receiverAccount);
+            redirect.addFlashAttribute("success", quote.amount().signum() == 0
+                    ? "Đã hủy đơn #" + id
+                    : "Đã hủy đơn #" + id + ". Khoản hoàn tiền đang chờ quản trị viên chuyển.");
+        } catch (BusinessException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/bookings/" + id;
+    }
+
+    /** Khách bổ sung hoặc sửa tài khoản nhận tiền hoàn. */
+    @PostMapping("/{id}/refunds/{refundId}/account")
+    public String refundAccount(@PathVariable Long id, @PathVariable Long refundId,
+                                @RequestParam(required = false) String receiverAccount,
+                                Principal principal, RedirectAttributes redirect) {
+        User user = userService.getCurrentUser(principal);
+        bookingService.getOwnedBooking(user, id);
+        try {
+            refundService.updateReceiverAccount(user, id, refundId, receiverAccount);
+            redirect.addFlashAttribute("success", "Đã lưu tài khoản nhận tiền");
+        } catch (BusinessException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/bookings/" + id;
+    }
+
+    private void addRefundPolicy(Model model) {
+        model.addAttribute("fullRefundDays", bookingService.getFullRefundDays());
+        model.addAttribute("partialRefundPercent", bookingService.getPartialRefundPercent());
     }
 
     @PostMapping("/{id}/cancel")

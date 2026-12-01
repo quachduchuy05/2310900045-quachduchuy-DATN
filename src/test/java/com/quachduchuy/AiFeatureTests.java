@@ -51,6 +51,7 @@ class AiFeatureTests {
     @Autowired AiRateLimiter rateLimiter;
     @Autowired BookingService bookingService;
     @Autowired ReviewService reviewService;
+    @Autowired com.quachduchuy.repository.RefundRepository refundRepository;
     @Autowired BookingRepository bookingRepository;
     @Autowired PaymentRepository paymentRepository;
     @Autowired ReviewRepository reviewRepository;
@@ -66,6 +67,7 @@ class AiFeatureTests {
     void clean() {
         reviewRepository.deleteAll();
         paymentRepository.deleteAll();
+        refundRepository.deleteAll();
         bookingRepository.deleteAll();
         homestayRepository.findAll().forEach(h -> homestayRepository.saveReviewSummary(h.getId(), null, null));
         rateLimiter.reset();

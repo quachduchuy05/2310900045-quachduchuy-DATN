@@ -56,6 +56,18 @@
         primary key (id)
     ) engine=InnoDB;
 
+    create table refunds (
+        amount decimal(14,0) not null,
+        booking_id bigint not null,
+        completed_at datetime(6),
+        created_at datetime(6),
+        id bigint not null auto_increment,
+        reference varchar(100),
+        receiver_account varchar(200),
+        reason varchar(300) not null,
+        primary key (id)
+    ) engine=InnoDB;
+
     create table reviews (
         rating integer not null,
         booking_id bigint not null,
@@ -165,3 +177,8 @@
        add constraint FKbmly4beva2ojcevvinyll1ccw 
        foreign key (user_id) 
        references users (id);
+
+    alter table refunds
+       add constraint fk_refunds_booking
+       foreign key (booking_id)
+       references bookings (id);

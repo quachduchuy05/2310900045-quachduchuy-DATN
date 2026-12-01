@@ -41,6 +41,7 @@
                 </div>
             </div>
             <div class="trip-end">
+                <div th:replace="~{fragments/layout :: refundBadges(${b.refunds})}"></div>
                 <span class="price"><b th:text="${#numbers.formatDecimal(b.totalPrice, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</b></span>
                 <a class="btn btn-sm" th:classappend="${b.status.name() == 'PENDING'} ? 'btn-book' : 'btn-outline'"
                    th:href="@{/bookings/{id}(id=${b.id})}"

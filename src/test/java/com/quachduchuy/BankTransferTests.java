@@ -39,7 +39,9 @@ class BankTransferTests {
 
     @Autowired MockMvc mvc;
     @Autowired BookingService bookingService;
+    @Autowired com.quachduchuy.service.VnPayService vnPayService;
     @Autowired PaymentService paymentService;
+    @Autowired com.quachduchuy.repository.RefundRepository refundRepository;
     @Autowired BookingRepository bookingRepository;
     @Autowired PaymentRepository paymentRepository;
     @Autowired ReviewRepository reviewRepository;
@@ -62,6 +64,7 @@ class BankTransferTests {
     void clean() {
         reviewRepository.deleteAll();
         paymentRepository.deleteAll();
+        refundRepository.deleteAll();
         bookingRepository.deleteAll();
     }
 
@@ -184,7 +187,7 @@ class BankTransferTests {
 
     @Test
     void methodIsOffWithoutAccount() {
-        assertThat(new VietQrSettings("", "", "").isConfigured()).isFalse();
-        assertThat(new VietQrSettings("MB", "12 34/../x", "A").isConfigured()).isFalse();
+        assertThat(new VietQrSettings("", "", "", false, vnPayService).isEnabled()).isFalse();
+        assertThat(new VietQrSettings("MB", "12 34/../x", "A", false, vnPayService).isEnabled()).isFalse();
     }
 }

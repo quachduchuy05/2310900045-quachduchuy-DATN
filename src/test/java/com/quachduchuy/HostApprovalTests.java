@@ -45,6 +45,7 @@ class HostApprovalTests {
     @Autowired BookingService bookingService;
     @Autowired PaymentService paymentService;
     @Autowired HomestayService homestayService;
+    @Autowired com.quachduchuy.repository.RefundRepository refundRepository;
     @Autowired BookingRepository bookingRepository;
     @Autowired PaymentRepository paymentRepository;
     @Autowired UserRepository userRepository;
@@ -55,6 +56,7 @@ class HostApprovalTests {
     @AfterEach
     void clean() {
         paymentRepository.deleteAll();
+        refundRepository.deleteAll();
         bookingRepository.deleteAll();
         userRepository.findByEmail(NEW_EMAIL).ifPresent(userRepository::delete);
         userRepository.findByEmail("host@staygo.vn").ifPresent(h -> {

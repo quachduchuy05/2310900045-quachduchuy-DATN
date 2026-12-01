@@ -37,6 +37,7 @@ class WebTests {
     @Autowired MockMvc mvc;
     @Autowired BookingService bookingService;
     @Autowired PaymentService paymentService;
+    @Autowired com.quachduchuy.repository.RefundRepository refundRepository;
     @Autowired BookingRepository bookingRepository;
     @Autowired PaymentRepository paymentRepository;
     @Autowired UserRepository userRepository;
@@ -50,6 +51,7 @@ class WebTests {
     @BeforeEach
     void setUp() {
         paymentRepository.deleteAll();
+        refundRepository.deleteAll();
         bookingRepository.deleteAll();
         Room room = roomRepository.findAll().get(0);
         roomId = room.getId();

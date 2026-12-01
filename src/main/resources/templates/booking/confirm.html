@@ -26,6 +26,7 @@
             <div class="alert alert-info">
                 Sau khi xác nhận, phòng được giữ cho bạn trong <b th:text="${holdMinutes}">15</b> phút để thanh toán.
             </div>
+            <p th:replace="~{fragments/layout :: refundPolicy}"></p>
 
             <form th:action="@{/bookings}" method="post">
                 <input type="hidden" name="roomId" th:value="${form.roomId}">

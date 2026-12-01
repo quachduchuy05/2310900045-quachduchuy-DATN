@@ -26,10 +26,13 @@
                         <dd class="price total" th:text="${#numbers.formatDecimal(booking.totalPrice, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</dd></div>
                 </dl>
 
+                <div th:if="${booking.status.name() == 'PENDING'}" th:attr="data-state=${booking.awaitingTransferCheck ? 'AWAITING' : 'PENDING'}"
+                     th:data-poll="@{/bookings/{id}/state(id=${booking.id})}"></div>
                 <div class="alert alert-info" th:if="${booking.awaitingTransferCheck}">
                     Bạn đã báo chuyển khoản lúc
                     <b th:text="${#temporals.format(booking.transferReportedAt, 'HH:mm dd/MM/yyyy')}"></b>.
                     Đơn đang chờ quản trị viên xác nhận tiền về, phòng vẫn được giữ cho bạn.
+                    Trang này tự cập nhật khi đơn được xác nhận.
                 </div>
                 <th:block th:if="${booking.status.name() == 'PENDING' and !booking.awaitingTransferCheck}">
                     <div class="alert alert-info">
@@ -37,16 +40,66 @@
                         <b th:text="${#temporals.format(deadline, 'HH:mm dd/MM/yyyy')}">hạn</b>,
                         nếu không đơn sẽ tự hủy và nhả phòng.
                     </div>
+                    <p class="countdown-line">Thời gian còn lại <b class="countdown" th:attr="data-countdown=${secondsLeft}">--:--</b></p>
+                    <div class="alert alert-error" data-expired hidden>Đã hết thời gian giữ phòng. Vui lòng đặt lại.</div>
                     <form th:action="@{/payment/create/{id}(id=${booking.id})}" method="post">
-                        <button type="submit" class="btn btn-ok btn-lg btn-block"><svg class="ic"><use href="#i-card"/></svg>Thanh toán VNPay</button>
+                        <button type="submit" class="btn btn-ok btn-lg btn-block" data-pay-action><svg class="ic"><use href="#i-card"/></svg>Thanh toán VNPay</button>
                     </form>
-                    <a class="btn btn-outline btn-lg btn-block" style="margin-top:12px" th:if="${qrEnabled}"
+                    <a class="btn btn-outline btn-lg btn-block" style="margin-top:12px" th:if="${qrEnabled}" data-pay-action
                        th:href="@{/payment/qr/{id}(id=${booking.id})}">Chuyển khoản bằng mã QR</a>
                     <form th:action="@{/bookings/{id}/cancel(id=${booking.id})}" method="post" style="margin-top:12px"
                           onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn này?')">
                         <button type="submit" class="btn btn-danger btn-block">Hủy đơn</button>
                     </form>
                 </th:block>
+                <a class="btn btn-outline btn-block" th:if="${hasReceipt}" style="margin-top:12px"
+                   th:href="@{/bookings/{id}/receipt(id=${booking.id})}">Xem biên lai thanh toán</a>
+            </section>
+
+            <section class="card" th:if="${refundQuote != null}">
+                <h3>Hủy đơn đã thanh toán</h3>
+                <p th:replace="~{fragments/layout :: refundPolicy}"></p>
+                <p>Nếu hủy bây giờ, bạn được hoàn
+                    <b th:text="${#numbers.formatDecimal(refundQuote.amount(), 0, 'POINT', 0, 'COMMA')} + 'đ (' + ${refundQuote.percent()} + '%)'">0đ</b>.
+                </p>
+                <form th:action="@{/bookings/{id}/cancel-paid(id=${booking.id})}" method="post"
+                      onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn đã thanh toán? Không khôi phục được.')">
+                    <input type="hidden" name="expectedAmount" th:value="${refundQuote.amount().toBigInteger()}">
+                    <label th:if="${refundQuote.amount().signum() > 0}">Tài khoản nhận tiền hoàn
+                        <input type="text" name="receiverAccount" minlength="6" maxlength="200" required
+                               placeholder="Ngân hàng, số tài khoản, tên người nhận">
+                    </label>
+                    <button type="submit" class="btn btn-danger">Hủy đơn</button>
+                </form>
+            </section>
+            <section class="card" th:if="${booking.status.name() == 'PAID' and refundQuote == null}">
+                <p class="muted">Đã tới ngày nhận phòng nên không tự hủy được. Cần thay đổi, vui lòng liên hệ chủ nhà.</p>
+            </section>
+
+            <section class="card" th:if="${!#lists.isEmpty(refunds)}">
+                <h3>Hoàn tiền</h3>
+                <div th:each="f : ${refunds}" style="margin-bottom:16px">
+                    <p>
+                        <b th:text="${#numbers.formatDecimal(f.amount, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</b>
+                        <span class="badge" th:classappend="${f.completed} ? 'badge-paid' : 'badge-pending'"
+                              th:text="${f.completed} ? 'Đã hoàn' : 'Chờ hoàn'">Chờ hoàn</span>
+                    </p>
+                    <p class="muted small" th:text="${f.reason}"></p>
+                    <p class="small" th:if="${f.completed}"
+                       th:text="'Chuyển lúc ' + ${#temporals.format(f.completedAt, 'HH:mm dd/MM/yyyy')} + ', mã giao dịch ' + ${f.reference}"></p>
+                    <th:block th:unless="${f.completed}">
+                        <div class="alert alert-info" th:if="${f.receiverAccount == null}">
+                            Hãy gửi tài khoản để quản trị viên chuyển tiền cho bạn.
+                        </div>
+                        <form th:action="@{/bookings/{id}/refunds/{refundId}/account(id=${booking.id}, refundId=${f.id})}" method="post">
+                            <label>Tài khoản nhận tiền hoàn
+                                <input type="text" name="receiverAccount" th:value="${f.receiverAccount}" minlength="6" maxlength="200"
+                                       required placeholder="Ngân hàng, số tài khoản, tên người nhận">
+                            </label>
+                            <button type="submit" class="btn btn-sm btn-outline">Lưu tài khoản</button>
+                        </form>
+                    </th:block>
+                </div>
             </section>
 
             <section class="card" th:if="${canReview}">
@@ -86,6 +139,7 @@
                             <td>
                                 <span class="badge badge-pending" th:if="${p.method == 'QR' and p.status.name() == 'PENDING'}">Chờ xác nhận</span>
                                 <th:block th:unless="${p.method == 'QR' and p.status.name() == 'PENDING'}"><span th:replace="~{fragments/layout :: paymentStatus(${p.status})}"></span></th:block>
+                                <div class="muted small" th:if="${p.failureReason != null}" th:text="${p.failureReason}"></div>
                             </td>
                         </tr>
                         </tbody>
@@ -104,5 +158,6 @@
     </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
+<script th:src="@{/js/payment.js}"></script>
 </body>
 </html>
