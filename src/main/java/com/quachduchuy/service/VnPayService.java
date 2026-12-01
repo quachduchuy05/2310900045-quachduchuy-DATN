@@ -1,5 +1,6 @@
 package com.quachduchuy.service;
 
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -8,6 +9,8 @@ import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.HexFormat;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -45,9 +48,31 @@ public class VnPayService {
     @Value("${vnpay.return-url}")
     private String returnUrl;
 
+    /** Khóa dùng để ký và kiểm tra chữ ký. */
+    private String signingKey;
+
+    /**
+     * Khi demo, ký bằng khóa ngẫu nhiên tạo lúc khởi động: giá trị mẫu nằm trong mã nguồn công khai,
+     * nếu dùng nó để ký thì ai cũng giả được kết quả "thanh toán thành công".
+     */
+    @PostConstruct
+    void chooseSigningKey() {
+        if (isConfigured()) {
+            signingKey = hashSecret;
+        } else {
+            byte[] random = new byte[32];
+            new SecureRandom().nextBytes(random);
+            signingKey = HexFormat.of().formatHex(random);
+        }
+    }
+
     /** Chưa điền TmnCode/HashSecret thật thì website dùng "cổng thanh toán giả lập" để demo. */
     public boolean isConfigured() {
-        return !tmnCode.startsWith("YOUR_") && !hashSecret.startsWith("YOUR_");
+        return filled(tmnCode) && filled(hashSecret);
+    }
+
+    private static boolean filled(String value) {
+        return value != null && !value.isBlank() && !value.startsWith("YOUR_");
     }
 
     /** Tạo các tham số gửi sang VNPay (chưa ký). */
@@ -83,7 +108,7 @@ public class VnPayService {
     /** Ký các tham số và trả về chuỗi query "a=1&b=2&vnp_SecureHash=...". */
     public String signAndBuildQuery(Map<String, String> params) {
         String data = buildHashData(params);
-        return data + "&vnp_SecureHash=" + hmacSHA512(hashSecret, data);
+        return data + "&vnp_SecureHash=" + hmacSHA512(signingKey, data);
     }
 
     /** Kiểm tra chữ ký VNPay gửi về có hợp lệ không. */
@@ -96,7 +121,7 @@ public class VnPayService {
         fields.remove("vnp_SecureHash");
         fields.remove("vnp_SecureHashType");
 
-        String expectedHash = hmacSHA512(hashSecret, buildHashData(fields));
+        String expectedHash = hmacSHA512(signingKey, buildHashData(fields));
         return expectedHash.equalsIgnoreCase(receivedHash);
     }
 

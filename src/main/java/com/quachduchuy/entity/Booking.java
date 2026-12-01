@@ -9,6 +9,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Bảng bookings: một lần khách đặt một phòng trong khoảng ngày [checkIn, checkOut). */
 @Entity
@@ -55,6 +57,11 @@ public class Booking {
     private LocalDateTime transferReportedAt;
 
     private LocalDateTime createdAt = LocalDateTime.now();
+
+    /** Các khoản phải trả lại cho khách (chỉ để đọc, tạo qua RefundService). */
+    @OneToMany(mappedBy = "booking")
+    @OrderBy("createdAt")
+    private List<Refund> refunds = new ArrayList<>();
 
     /** Đang chờ Admin kiểm tra tiền chuyển khoản. */
     public boolean isAwaitingTransferCheck() {

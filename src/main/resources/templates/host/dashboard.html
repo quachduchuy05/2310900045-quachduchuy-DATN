@@ -92,6 +92,7 @@
                     <span th:replace="~{fragments/layout :: bookingStatus(${b.status})}"></span>
                     <div class="muted small" th:if="${b.awaitingTransferCheck}">Chờ xác nhận chuyển khoản</div>
                     <div class="muted" style="font-size:.8rem" th:if="${!#strings.isEmpty(b.note)}" th:text="${b.note}"></div>
+                    <div th:replace="~{fragments/layout :: refundBadges(${b.refunds})}"></div>
                 </td>
                 <td>
                     <form th:if="${b.status.name() == 'PAID' and !b.checkIn.isAfter(today)}" th:action="@{/host/bookings/{id}/status(id=${b.id})}" method="post">

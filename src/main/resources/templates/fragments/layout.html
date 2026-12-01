@@ -169,6 +169,21 @@
       th:classappend="'badge-' + ${#strings.toLowerCase(s.name())}"
       th:text="${s.name() == 'PENDING'} ? 'Chờ thanh toán' : (${s.name() == 'PAID'} ? 'Đã thanh toán' : (${s.name() == 'CANCELLED'} ? 'Đã hủy' : 'Hoàn tất'))">Trạng thái</span>
 
+<!-- Nhãn các khoản hoàn tiền của một đơn -->
+<div th:fragment="refundBadges(refunds)">
+    <div th:each="f : ${refunds}" style="margin-top:6px">
+        <span class="badge" th:classappend="${f.completed} ? 'badge-paid' : 'badge-pending'"
+              th:text="(${f.completed} ? 'Đã hoàn ' : 'Chờ hoàn ') + ${#numbers.formatDecimal(f.amount, 0, 'POINT', 0, 'COMMA')} + 'đ'"></span>
+    </div>
+</div>
+
+<!-- Chính sách khách hủy đơn đã thanh toán -->
+<p th:fragment="refundPolicy" class="muted small">
+    Hủy sau khi thanh toán: hoàn 100% nếu hủy trước ngày nhận phòng từ
+    <span th:text="${fullRefundDays}">3</span> ngày, hoàn <span th:text="${partialRefundPercent}">50</span>%
+    nếu hủy muộn hơn. Từ ngày nhận phòng không tự hủy được.
+</p>
+
 <!-- Nhãn trạng thái giao dịch -->
 <span th:fragment="paymentStatus(s)" class="badge"
       th:classappend="'badge-' + ${#strings.toLowerCase(s.name())}"

@@ -9,6 +9,7 @@ Sơ đồ viết bằng Mermaid, hiển thị trực tiếp trên GitHub.
 5. [Chuyển khoản mã QR](#5-chuyển-khoản-mã-qr)
 6. [Tìm phòng bằng câu nói](#6-tìm-phòng-bằng-câu-nói)
 7. [Duyệt bài đăng homestay](#7-duyệt-bài-đăng-homestay)
+8. [Hủy đơn và hoàn tiền](#8-hủy-đơn-và-hoàn-tiền)
 
 ## 1. Use case
 
@@ -40,6 +41,8 @@ flowchart LR
         UC16(["Duyệt yêu cầu làm chủ nhà"])
         UC17(["Xin làm chủ nhà"])
         UC18(["Duyệt bài đăng homestay"])
+        UC19(["Hủy đơn đã thanh toán"])
+        UC20(["Xác nhận đã hoàn tiền"])
     end
 
     G --- UC1
@@ -62,6 +65,8 @@ flowchart LR
     A --- UC16
     U --- UC17
     A --- UC18
+    U --- UC19
+    A --- UC20
 ```
 
 ## 2. Mô hình dữ liệu (ERD)
@@ -78,6 +83,7 @@ erDiagram
     homestays ||--o{ reviews : "nhận"
     rooms ||--o{ bookings : "được đặt"
     bookings ||--o{ payments : "thanh toán"
+    bookings ||--o{ refunds : "hoàn tiền"
     bookings ||--o| reviews : "được đánh giá"
 
     users {
@@ -145,6 +151,16 @@ erDiagram
         datetime created_at
         datetime paid_at
     }
+    refunds {
+        bigint id PK
+        bigint booking_id FK
+        decimal amount
+        varchar reason
+        varchar receiver_account
+        datetime created_at
+        datetime completed_at
+        varchar reference
+    }
     reviews {
         bigint id PK
         bigint booking_id FK
@@ -178,8 +194,8 @@ stateDiagram-v2
     PENDING --> CANCELLED : Quá hạn thanh toán (trừ đơn đã báo chuyển khoản)
     PAID --> COMPLETED : Chủ nhà hoặc Admin (từ ngày nhận phòng)
     PAID --> COMPLETED : Tự động sau ngày trả phòng
-    PAID --> CANCELLED : Chủ nhà hoặc Admin hủy, ghi chú cần hoàn tiền
-    CANCELLED --> PAID : Tiền VNPay đến muộn và phòng còn trống
+    PAID --> CANCELLED : Khách (trước ngày nhận), chủ nhà hoặc Admin hủy, tạo khoản hoàn tiền
+    CANCELLED --> PAID : Tiền đến muộn, phòng còn trống, đơn chưa có khoản hoàn
     COMPLETED --> [*]
     CANCELLED --> [*]
 ```
@@ -269,3 +285,26 @@ stateDiagram-v2
     R --> P : Chủ nhà sửa và gửi lại
     A --> A : Sửa nội dung, phòng, giá (không cần duyệt lại)
 ```
+
+## 8. Hủy đơn và hoàn tiền
+
+Khách hủy trước ngày nhận phòng từ 3 ngày được hoàn 100%, muộn hơn được 50% (đổi được trong cấu hình). Từ ngày nhận phòng không tự hủy được. Chủ nhà hoặc Admin hủy thì khách được hoàn đủ.
+
+```mermaid
+sequenceDiagram
+    actor K as Khách
+    actor A as Quản trị
+    participant W as Staygo
+    participant B as Ngân hàng / VNPay
+
+    K->>W: Xem đơn đã thanh toán
+    W-->>K: Số tiền được hoàn nếu hủy bây giờ
+    K->>W: Hủy đơn, gửi tài khoản nhận tiền
+    W->>W: Khóa đơn, kiểm tra lại mức hoàn
+    W->>W: Đơn CANCELLED, nhả phòng, tạo khoản chờ hoàn
+    A->>B: Chuyển tiền cho khách
+    A->>W: Ghi mã giao dịch, xác nhận đã hoàn
+    W-->>K: Khoản hoàn chuyển sang "Đã hoàn"
+```
+
+Thanh toán trùng, hoặc tiền đến khi phòng đã có người khác đặt, cũng tạo khoản chờ hoàn.

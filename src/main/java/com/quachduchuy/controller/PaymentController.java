@@ -81,6 +81,7 @@ public class PaymentController {
         model.addAttribute("account", vietQrSettings);
         model.addAttribute("content", content);
         model.addAttribute("deadline", bookingService.paymentDeadline(booking));
+        model.addAttribute("secondsLeft", bookingService.secondsLeftToPay(booking));
         model.addAttribute("qrUrl", vietQrSettings.imageUrl(booking.getTotalPrice(), content));
         return "payment/qr";
     }
@@ -97,17 +98,18 @@ public class PaymentController {
     @GetMapping("/demo-gateway")
     public String demoGateway(@RequestParam String txnRef, Principal principal, Model model) {
         ensureDemoMode();
-        model.addAttribute("payment",
-                paymentService.getOwnedPayment(userService.getCurrentUser(principal), txnRef));
+        Payment payment = paymentService.getOwnedPayment(userService.getCurrentUser(principal), txnRef);
+        model.addAttribute("payment", payment);
+        model.addAttribute("secondsLeft", bookingService.secondsLeftToPay(payment.getBooking()));
         return "payment/demo-gateway";
     }
 
     @PostMapping("/demo-gateway")
     public String demoGatewaySubmit(@RequestParam String txnRef, @RequestParam boolean success,
-                                    Principal principal) {
+                                    @RequestParam(required = false) String code, Principal principal) {
         ensureDemoMode();
         return "redirect:/payment/vnpay-return?" + paymentService.buildDemoReturnQuery(
-                userService.getCurrentUser(principal), txnRef, success);
+                userService.getCurrentUser(principal), txnRef, success, code);
     }
 
     private void ensureDemoMode() {

@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Nghiệp vụ thanh toán: tạo giao dịch và xử lý kết quả VNPay trả về. */
 @Slf4j
@@ -23,11 +24,14 @@ import java.util.Map;
 public class PaymentService {
 
     private static final String METHOD_QR = "QR";
+    /** Các tình huống lỗi cổng giả lập cho phép chọn: khách hủy, thiếu số dư, sai OTP. */
+    private static final Set<String> DEMO_FAILURES = Set.of("24", "51", "13");
 
     private final PaymentRepository paymentRepository;
     private final BookingService bookingService;
     private final VnPayService vnPayService;
     private final VietQrSettings vietQrSettings;
+    private final RefundService refundService;
 
     /**
      * Tạo bản ghi Payment và trả về URL để chuyển khách đi thanh toán.
@@ -104,7 +108,7 @@ public class PaymentService {
         if (success) {
             payment.setStatus(PaymentStatus.SUCCESS);
             payment.setPaidAt(LocalDateTime.now());
-            confirmBooking(bookingService.lockBooking(payment.getBooking().getId()));
+            confirmBooking(bookingService.lockBooking(payment.getBooking().getId()), payment);
         } else {
             payment.setStatus(PaymentStatus.FAILED);
         }
@@ -124,26 +128,31 @@ public class PaymentService {
     }
 
     /** Thanh toán thành công → chuyển đơn sang PAID. */
-    private void confirmBooking(Booking booking) {
+    private void confirmBooking(Booking booking, Payment payment) {
         switch (booking.getStatus()) {
             case PENDING -> booking.setStatus(BookingStatus.PAID);
             case CANCELLED -> {
+                // Đơn từng được trả tiền rồi hủy: không khôi phục, trả lại khoản mới
+                if (refundService.existsFor(booking)) {
+                    requireRefund(booking, payment, "Thanh toán thêm cho đơn đã hủy");
+                    return;
+                }
                 // Đơn đã bị hủy nhưng khách vẫn trả tiền: còn trống thì khôi phục, ngược lại cần hoàn tiền
                 Long roomId = booking.getRoom().getId();
                 bookingService.lockRoom(roomId);
                 if (bookingService.isRoomFree(roomId, booking.getCheckIn(), booking.getCheckOut())) {
                     booking.setStatus(BookingStatus.PAID);
                 } else {
-                    requireRefund(booking, "Đã thanh toán nhưng phòng không còn trống - CẦN HOÀN TIỀN");
+                    requireRefund(booking, payment, "Đã thanh toán nhưng phòng không còn trống");
                 }
             }
-            case PAID, COMPLETED -> requireRefund(booking, "Khách thanh toán trùng - CẦN HOÀN TIỀN");
+            case PAID, COMPLETED -> requireRefund(booking, payment, "Khách thanh toán trùng");
         }
     }
 
-    private void requireRefund(Booking booking, String reason) {
-        booking.setNote(bookingService.appendNote(booking.getNote(), reason));
-        log.warn("Booking {}: {}", booking.getId(), reason);
+    private void requireRefund(Booking booking, Payment payment, String reason) {
+        refundService.create(booking, payment.getAmount(), reason + " (giao dịch " + payment.getTxnRef() + ")", null);
+        booking.setNote(bookingService.appendNote(booking.getNote(), reason + " - CẦN HOÀN TIỀN"));
     }
 
     // ===================== CHUYỂN KHOẢN QR =====================
@@ -177,13 +186,14 @@ public class PaymentService {
         payment.setBooking(booking);
         payment.setAmount(booking.getTotalPrice());
         payment.setMethod(METHOD_QR);
-        payment.setBankCode("QR " + vietQrSettings.getBank());
+        // "DEMO" đánh dấu giao dịch thử nghiệm, không có tiền thật
+        payment.setBankCode(vietQrSettings.isDemo() ? "DEMO" : "QR " + vietQrSettings.getBank());
         payment.setTxnRef("QR_" + booking.getId() + "_" + System.currentTimeMillis());
         paymentRepository.save(payment);
     }
 
     private void checkCanTransfer(Booking booking) {
-        if (!vietQrSettings.isConfigured()) {
+        if (!vietQrSettings.isEnabled()) {
             throw new BusinessException("Website chưa bật thanh toán chuyển khoản QR");
         }
         if (booking.getStatus() != BookingStatus.PENDING) {
@@ -216,7 +226,7 @@ public class PaymentService {
         if (received) {
             payment.setStatus(PaymentStatus.SUCCESS);
             payment.setPaidAt(LocalDateTime.now());
-            confirmBooking(booking);
+            confirmBooking(booking, payment);
         } else {
             payment.setStatus(PaymentStatus.FAILED);
             if (booking.isAwaitingTransferCheck()) {
@@ -260,11 +270,18 @@ public class PaymentService {
      */
     @Transactional(readOnly = true)
     public String buildDemoReturnQuery(User user, String txnRef, boolean success) {
+        return buildDemoReturnQuery(user, txnRef, success, null);
+    }
+
+    /** @param failureCode mã lỗi muốn mô phỏng khi thất bại; mã lạ được coi là khách hủy */
+    @Transactional(readOnly = true)
+    public String buildDemoReturnQuery(User user, String txnRef, boolean success, String failureCode) {
         Payment payment = getOwnedPayment(user, txnRef);
         Map<String, String> result = new java.util.TreeMap<>();
         result.put("vnp_TxnRef", txnRef);
         result.put("vnp_Amount", payment.getAmount().multiply(BigDecimal.valueOf(100)).toBigInteger().toString());
-        result.put("vnp_ResponseCode", success ? "00" : "24"); // 24 = khách hủy giao dịch
+        String failure = failureCode != null && DEMO_FAILURES.contains(failureCode) ? failureCode : "24";
+        result.put("vnp_ResponseCode", success ? "00" : failure);
         result.put("vnp_TransactionStatus", success ? "00" : "02");
         result.put("vnp_TransactionNo", String.valueOf(System.currentTimeMillis() % 100000000));
         result.put("vnp_BankCode", "DEMO");

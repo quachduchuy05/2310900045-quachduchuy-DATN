@@ -491,3 +491,26 @@ details.history summary { cursor: pointer; font-weight: 600; color: var(--ink); 
   .slide-bg { bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .slide-bg img, .slide.active .slide-bg img { transform: none; } .slide-info > * { transform: none; } }
+
+/* ---------- Thanh toán ---------- */
+.countdown-line { display: flex; align-items: baseline; justify-content: center; gap: 10px; color: var(--muted); }
+.countdown { font-size: 1.6rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.copy-btn { margin-left: 8px; padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--white); color: var(--forest-800); font: 600 .74rem var(--sans); cursor: pointer; white-space: nowrap; }
+.copy-btn:hover { background: var(--sand); }
+.receipt, .receipt-actions { max-width: 720px; margin-left: auto; margin-right: auto; }
+.receipt-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+@media print {
+  .topbar, footer, .no-print { display: none !important; }
+  body { background: #fff; }
+  .receipt { max-width: none; border: 0; box-shadow: none; padding: 0; }
+}
+
+/* Khung mã QR */
+.qr-ticket { max-width: 380px; margin: 0 auto 16px; overflow: hidden; border: 1px solid var(--border); border-radius: 22px; background: #fff; box-shadow: 0 18px 44px rgba(16, 58, 49, .16); }
+.qr-ticket-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; background: linear-gradient(135deg, var(--forest-900), var(--forest-700)); color: #fff; }
+.qr-brand { font: 700 1.25rem var(--display); }
+.qr-tag { padding: 4px 12px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 999px; font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.qr-ticket .qr-img { margin: 0 auto; border-radius: 0; }
+.qr-ticket .qr-img-local { min-height: 0; padding: 14px 18px 4px; }
+.qr-ticket-foot { display: flex; flex-direction: column; gap: 2px; padding: 12px 22px 20px; border-top: 1px dashed var(--border); color: var(--muted); font-size: .86rem; }
+.qr-ticket-foot b { color: var(--forest-800); font-size: 1.6rem; }

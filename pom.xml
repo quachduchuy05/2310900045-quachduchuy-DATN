@@ -79,6 +79,13 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- Vẽ mã QR mô phỏng khi chưa có tài khoản nhận tiền thật -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+
         <!-- H2 (CSDL trong RAM): dùng cho profile "dev" và test, không cần cài MySQL -->
         <dependency>
             <groupId>com.h2database</groupId>

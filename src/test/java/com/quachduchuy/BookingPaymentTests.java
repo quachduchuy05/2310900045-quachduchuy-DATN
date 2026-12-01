@@ -33,6 +33,7 @@ class BookingPaymentTests {
     @Autowired BookingService bookingService;
     @Autowired PaymentService paymentService;
     @Autowired VnPayService vnPayService;
+    @Autowired com.quachduchuy.repository.RefundRepository refundRepository;
     @Autowired BookingRepository bookingRepository;
     @Autowired PaymentRepository paymentRepository;
     @Autowired UserRepository userRepository;
@@ -46,6 +47,7 @@ class BookingPaymentTests {
     @BeforeEach
     void setUp() {
         paymentRepository.deleteAll();
+        refundRepository.deleteAll();
         bookingRepository.deleteAll();
         guest = userRepository.findByEmail("user@staygo.vn").orElseThrow();
         host = userRepository.findByEmail("host@staygo.vn").orElseThrow();
