@@ -1,12 +1,11 @@
 package com.quachduchuy.service;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import com.quachduchuy.dto.AiSuggestion;
 import com.quachduchuy.dto.TripPlanRequest;
 import com.quachduchuy.entity.Room;
 import com.quachduchuy.entity.TripPlan;
 import com.quachduchuy.entity.User;
+import com.quachduchuy.repository.ReviewRepository;
 import com.quachduchuy.repository.RoomRepository;
 import com.quachduchuy.repository.TripPlanRepository;
 import lombok.RequiredArgsConstructor;
@@ -15,16 +14,20 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
-import java.util.List;
-import java.util.Locale;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * TRỢ LÝ AI: gợi ý phòng + lập lịch trình du lịch cá nhân hóa.
  *
- * Ý tưởng chính:
- *  1. Lọc trước trong CSDL những phòng THẬT phù hợp (đúng thành phố, đủ chỗ, giá hợp ngân sách).
- *  2. Đưa danh sách phòng đó vào prompt, nhờ Gemini chọn phòng và viết lịch trình.
- *  → AI chỉ gợi ý phòng có thật trên Staygo, không "bịa" ra khách sạn khác.
+ * Hai nguyên tắc:
+ *  1. GẮN DỮ LIỆU THẬT: lọc trước trong CSDL những phòng THẬT còn trống đúng ngày đi, đủ chỗ, hợp ngân sách,
+ *     kèm giá, tiện ích, điểm đánh giá, rồi đưa vào prompt. AI chỉ được chọn trong danh sách đó.
+ *  2. HÀNH ĐỘNG ĐƯỢC NGAY: AI gắn thẻ [[room:ID]] sau phòng nó chọn. Hệ thống kiểm tra từng ID với danh sách
+ *     phòng thật (ID lạ bị xóa), rồi giao diện biến thẻ thành nút "Đặt phòng này" đã điền sẵn ngày và số khách.
  */
 @Service
 @RequiredArgsConstructor
@@ -32,11 +35,15 @@ public class AiAssistantService {
 
     /** Tỉ lệ ngân sách dành cho chỗ ở (phần còn lại cho ăn uống, đi lại, vé tham quan). */
     private static final BigDecimal ACCOMMODATION_RATIO = new BigDecimal("0.5");
-    private static final int MAX_ROOMS_IN_PROMPT = 5;
+    private static final int MAX_ROOMS_IN_PROMPT = 6;
+    /** Để danh sách đa dạng, một homestay không chiếm hết chỗ. */
+    private static final int MAX_ROOMS_PER_HOMESTAY = 2;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final Pattern ROOM_MARKER = Pattern.compile("\\[\\[\\s*room\\s*:\\s*(\\d+)\\s*]]", Pattern.CASE_INSENSITIVE);
 
     private final RoomRepository roomRepository;
     private final TripPlanRepository tripPlanRepository;
+    private final ReviewRepository reviewRepository;
     private final GeminiService geminiService;
     private final AiRateLimiter rateLimiter;
 
@@ -51,31 +58,101 @@ public class AiAssistantService {
 
         LocalDate checkIn = req.getStartDate();
         LocalDate checkOut = checkIn.plusDays(nights);
-        List<Room> rooms = roomRepository
-                .findCandidates(req.getDestination().trim(), req.getGuests(), maxPricePerNight,
-                        checkIn, checkOut, BookingService.ACTIVE_STATUSES)
-                .stream().limit(MAX_ROOMS_IN_PROMPT).toList();
+        List<Room> rooms = diversify(roomRepository.findCandidates(req.getDestination().trim(), req.getGuests(),
+                maxPricePerNight, checkIn, checkOut, BookingService.ACTIVE_STATUSES));
+        Map<Long, AiSuggestion.Rating> ratings = ratingsOf(rooms);
 
         String aiText = null;
         if (geminiService.isConfigured() && rateLimiter.tryAcquire(user.getEmail())) {
-            aiText = geminiService.generate(buildPrompt(req, nights, maxPricePerNight, rooms)).orElse(null);
+            aiText = geminiService.generate(buildPrompt(req, nights, maxPricePerNight, rooms, ratings)).orElse(null);
         }
         boolean fromAi = aiText != null;
         String content = fromAi ? aiText : buildFallbackPlan(req, nights, rooms);
 
+        Set<Long> allowed = new HashSet<>();
+        rooms.forEach(r -> allowed.add(r.getId()));
+        Set<Long> picked = new LinkedHashSet<>();
+        content = checkMarkers(content, allowed, picked);
+
         saveHistory(user, req, content);
-        return new AiSuggestion(content, rooms, fromAi, checkIn, checkOut, req.getGuests());
+        return new AiSuggestion(content, pickedFirst(rooms, picked), fromAi, checkIn, checkOut,
+                req.getGuests(), nights, picked, ratings);
     }
 
     public List<TripPlan> history(User user) {
         return tripPlanRepository.findTop10ByUserOrderByCreatedAtDesc(user);
     }
 
+    /** Giữ thứ tự giá tăng dần nhưng mỗi homestay tối đa vài phòng. */
+    private List<Room> diversify(List<Room> candidates) {
+        Map<Long, Integer> perHomestay = new HashMap<>();
+        List<Room> result = new ArrayList<>();
+        for (Room room : candidates) {
+            if (perHomestay.merge(room.getHomestay().getId(), 1, Integer::sum) <= MAX_ROOMS_PER_HOMESTAY) {
+                result.add(room);
+            }
+            if (result.size() == MAX_ROOMS_IN_PROMPT) {
+                break;
+            }
+        }
+        return result;
+    }
+
+    /** Điểm đánh giá thật của các homestay có trong danh sách. */
+    private Map<Long, AiSuggestion.Rating> ratingsOf(List<Room> rooms) {
+        Set<Long> ids = new HashSet<>();
+        rooms.forEach(r -> ids.add(r.getHomestay().getId()));
+        Map<Long, AiSuggestion.Rating> result = new HashMap<>();
+        if (ids.isEmpty()) {
+            return result;
+        }
+        for (Object[] row : reviewRepository.averageRatings(ids)) {
+            result.put((Long) row[0], new AiSuggestion.Rating(((Number) row[1]).doubleValue(), ((Number) row[2]).longValue()));
+        }
+        return result;
+    }
+
+    /**
+     * Chỉ giữ thẻ [[room:ID]] của phòng có trong danh sách thật, chuẩn hóa cách viết và ghi lại các ID đã chọn.
+     * Thẻ với ID lạ (AI tự nghĩ ra) và thẻ lặp lại của cùng một phòng bị xóa.
+     */
+    static String checkMarkers(String text, Set<Long> allowed, Set<Long> picked) {
+        Matcher m = ROOM_MARKER.matcher(text);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            Long id = parseId(m.group(1));
+            // mỗi phòng chỉ giữ thẻ đầu tiên để bài không có hàng loạt nút giống nhau
+            if (id != null && allowed.contains(id) && picked.add(id)) {
+                m.appendReplacement(out, Matcher.quoteReplacement("[[room:" + id + "]]"));
+            } else {
+                m.appendReplacement(out, "");
+            }
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    private static Long parseId(String digits) {
+        try {
+            return Long.valueOf(digits);
+        } catch (NumberFormatException e) {
+            return null; // dãy số quá dài
+        }
+    }
+
+    /** Phòng AI chọn xếp trước, còn lại giữ thứ tự cũ. */
+    private List<Room> pickedFirst(List<Room> rooms, Set<Long> picked) {
+        List<Room> sorted = new ArrayList<>(rooms);
+        sorted.sort(Comparator.comparing((Room r) -> !picked.contains(r.getId())));
+        return sorted;
+    }
+
     /** Soạn câu lệnh gửi cho Gemini. Prompt càng rõ ràng thì câu trả lời càng tốt. */
-    private String buildPrompt(TripPlanRequest req, int nights, BigDecimal maxPrice, List<Room> rooms) {
+    private String buildPrompt(TripPlanRequest req, int nights, BigDecimal maxPrice, List<Room> rooms,
+                               Map<Long, AiSuggestion.Rating> ratings) {
         StringBuilder sb = new StringBuilder();
         sb.append("Bạn là trợ lý du lịch của website đặt phòng Staygo tại Việt Nam.\n");
-        sb.append("Hãy lập lịch trình du lịch chi tiết bằng tiếng Việt, định dạng Markdown.\n\n");
+        sb.append("Hãy lập lịch trình du lịch chi tiết bằng tiếng Việt, định dạng Markdown, gắn với phòng THẬT còn trống trên Staygo.\n\n");
         sb.append("THÔNG TIN KHÁCH:\n");
         sb.append("- Điểm đến: ").append(req.getDestination()).append("\n");
         sb.append("- Số ngày: ").append(req.getDays()).append(" ngày ").append(nights).append(" đêm\n");
@@ -84,27 +161,39 @@ public class AiAssistantService {
         sb.append("- Tổng ngân sách: ").append(money(req.getBudget())).append("\n");
         sb.append("- Sở thích: ").append(blankToDefault(PersonalDataMasker.mask(req.getInterests()), "không nêu cụ thể")).append("\n\n");
 
-        sb.append("DANH SÁCH PHÒNG CÒN TRỐNG TRÊN STAYGO TRONG NGÀY ĐI (giá ≤ ").append(money(maxPrice)).append("/đêm):\n");
+        sb.append("DANH SÁCH PHÒNG CÒN TRỐNG TRÊN STAYGO (đọc từ cơ sở dữ liệu, trống trong ngày đi, giá ≤ ")
+          .append(money(maxPrice)).append("/đêm):\n");
         if (rooms.isEmpty()) {
-            sb.append("(Không có phòng phù hợp. Hãy gợi ý khách tăng ngân sách hoặc chọn điểm đến khác.)\n");
+            sb.append("(Không có phòng phù hợp. Hãy gợi ý khách tăng ngân sách hoặc chọn điểm đến khác, và không dùng thẻ [[room:...]].)\n");
         } else {
             for (Room r : rooms) {
-                sb.append("- ").append(r.getName()).append(" tại ").append(r.getHomestay().getName())
+                sb.append("- [ID ").append(r.getId()).append("] ").append(r.getName()).append(" tại ").append(r.getHomestay().getName())
                   .append(" (").append(r.getHomestay().getAddress()).append("), ")
-                  .append(money(r.getPricePerNight())).append("/đêm, tối đa ")
+                  .append(money(r.getPricePerNight())).append("/đêm, tổng ").append(nights).append(" đêm ")
+                  .append(money(r.getPricePerNight().multiply(BigDecimal.valueOf(nights)))).append(", tối đa ")
                   .append(r.getCapacity()).append(" khách, tiện ích: ")
-                  .append(blankToDefault(r.getHomestay().getAmenities(), "cơ bản")).append("\n");
+                  .append(blankToDefault(r.getHomestay().getAmenities(), "cơ bản"));
+                AiSuggestion.Rating rating = ratings.get(r.getHomestay().getId());
+                if (rating != null) {
+                    sb.append(", khách đánh giá ").append(String.format(Locale.of("vi", "VN"), "%.1f", rating.average()))
+                      .append("/5 từ ").append(rating.count()).append(" lượt");
+                }
+                sb.append("\n");
             }
         }
 
         sb.append("\nYÊU CẦU:\n");
-        sb.append("1. Mục \"## Gợi ý chỗ ở\": chọn 1-2 phòng TRONG DANH SÁCH TRÊN phù hợp nhất và giải thích ngắn. ");
-        sb.append("Tuyệt đối không gợi ý khách sạn ngoài danh sách.\n");
-        sb.append("2. Mục \"## Lịch trình\": chia theo từng ngày (### Ngày 1, ### Ngày 2...), mỗi ngày có sáng/chiều/tối, ");
-        sb.append("địa điểm cụ thể, món ăn nên thử, phù hợp sở thích.\n");
-        sb.append("3. Mục \"## Dự trù chi phí\": bảng Markdown gồm chỗ ở, ăn uống, di chuyển, vé tham quan, tổng; ");
+        sb.append("1. Mục \"## Gợi ý chỗ ở\": chọn 1-2 phòng TRONG DANH SÁCH TRÊN phù hợp nhất và giải thích ngắn (giá, tiện ích, đánh giá). ");
+        sb.append("Ngay sau tên mỗi phòng được chọn, viết đúng thẻ [[room:ID]] với ID lấy từ danh sách, ví dụ [[room:12]], và chỉ viết thẻ một lần cho mỗi phòng. ");
+        sb.append("Tuyệt đối không gợi ý khách sạn ngoài danh sách và không tự nghĩ ra ID.\n");
+        sb.append("2. Mục \"## Trải nghiệm nên thử\": 3-4 trải nghiệm hợp sở thích tại điểm đến (hoạt động, món ăn, địa điểm), ");
+        sb.append("mỗi ý một câu nói rõ vì sao hợp với khách.\n");
+        sb.append("3. Mục \"## Lịch trình\": chia theo từng ngày (### Ngày 1, ### Ngày 2...), mỗi ngày có sáng/chiều/tối, ");
+        sb.append("địa điểm cụ thể, món ăn nên thử. Ngày đầu nhắc nhận phòng, ngày cuối nhắc trả phòng tại phòng đã chọn, ");
+        sb.append("và ưu tiên địa điểm gần địa chỉ phòng đã chọn.\n");
+        sb.append("4. Mục \"## Dự trù chi phí\": bảng Markdown gồm chỗ ở (dùng đúng giá phòng đã chọn), ăn uống, di chuyển, vé tham quan, tổng; ");
         sb.append("tổng không vượt ngân sách.\n");
-        sb.append("4. Mục \"## Lưu ý\": 3-5 mẹo ngắn (thời tiết, trang phục, đặt phòng sớm...).\n");
+        sb.append("5. Mục \"## Lưu ý\": 3-5 mẹo ngắn (thời tiết, trang phục, đặt phòng sớm...).\n");
         sb.append("Viết ngắn gọn, thân thiện.");
         return sb.toString();
     }
@@ -122,7 +211,8 @@ public class AiAssistantService {
         } else {
             Room best = rooms.get(0);
             sb.append("- **").append(best.getName()).append("** tại ").append(best.getHomestay().getName())
-              .append(": ").append(money(best.getPricePerNight())).append("/đêm, rẻ nhất trong các phòng phù hợp.\n\n");
+              .append(": ").append(money(best.getPricePerNight())).append("/đêm, rẻ nhất trong các phòng phù hợp. ")
+              .append("[[room:").append(best.getId()).append("]]\n\n");
         }
 
         sb.append("## Lịch trình\n");

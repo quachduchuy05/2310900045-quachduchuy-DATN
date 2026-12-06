@@ -514,3 +514,19 @@ details.history summary { cursor: pointer; font-weight: 600; color: var(--ink); 
 .qr-ticket .qr-img-local { min-height: 0; padding: 14px 18px 4px; }
 .qr-ticket-foot { display: flex; flex-direction: column; gap: 2px; padding: 12px 22px 20px; border-top: 1px dashed var(--border); color: var(--muted); font-size: .86rem; }
 .qr-ticket-foot b { color: var(--forest-800); font-size: 1.6rem; }
+
+/* Thẻ phòng AI gợi ý */
+.ai-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin-bottom: 8px; }
+.ai-room { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r); background: var(--white); box-shadow: var(--shadow-sm); }
+.ai-room.is-picked { border-color: var(--coral); box-shadow: 0 0 0 2px var(--coral-soft), var(--shadow-sm); }
+.ai-room-img { position: relative; height: 150px; background: var(--sand-200); }
+.ai-room-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ai-pick { position: absolute; left: 10px; top: 10px; box-shadow: 0 4px 12px rgba(0, 0, 0, .18); }
+.ai-room-body { display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 14px 16px 16px; }
+.ai-room-body h4 { margin: 0; font-size: 1.02rem; }
+.ai-rating { margin-left: 6px; color: var(--amber, #b7791f); font-weight: 700; }
+.ai-room-price b { font-size: 1.15rem; color: var(--forest-800); }
+.ai-room-price small { color: var(--muted); }
+.ai-room-price .muted { display: block; }
+.ai-room-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
+.inline-book { margin-left: 4px; vertical-align: middle; }

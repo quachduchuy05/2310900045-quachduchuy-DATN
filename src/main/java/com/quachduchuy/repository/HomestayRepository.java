@@ -18,6 +18,9 @@ public interface HomestayRepository extends JpaRepository<Homestay, Long> {
 
     List<Homestay> findByHost(User host);
 
+    /** Có thể trả về nhiều dòng nếu chủ nhà tự tạo trùng tên. */
+    List<Homestay> findByHostAndName(User host, String name);
+
     /** Homestay khách được thấy (cùng điều kiện với {@link Homestay#isOpen()}), mới nhất trước. */
     @Query("""
             SELECT h FROM Homestay h
