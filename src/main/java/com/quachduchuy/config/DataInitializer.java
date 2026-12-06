@@ -1,27 +1,32 @@
 package com.quachduchuy.config;
 
-import com.quachduchuy.entity.Homestay;
-import com.quachduchuy.entity.Role;
-import com.quachduchuy.entity.Room;
-import com.quachduchuy.entity.User;
+import com.quachduchuy.entity.*;
+import com.quachduchuy.repository.BookingRepository;
 import com.quachduchuy.repository.HomestayRepository;
+import com.quachduchuy.repository.ReviewRepository;
 import com.quachduchuy.repository.UserRepository;
 import com.quachduchuy.service.UserService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.UUID;
 
 /**
- * Khởi tạo dữ liệu lần đầu chạy (khi bảng users còn trống).
+ * Khởi tạo dữ liệu khi chạy.
  * <ul>
- *   <li>app.demo-data=true: tạo dữ liệu mẫu để thử ngay (chỉ dùng khi phát triển, demo).</li>
- *   <li>Ngược lại: chỉ tạo tài khoản Admin từ app.admin.email và app.admin.password.</li>
+ *   <li>app.demo-data=true: tạo tài khoản, homestay, đánh giá mẫu để demo. Chạy lại được nhiều lần:
+ *       chỉ bổ sung phần còn thiếu, không xóa hay ghi đè dữ liệu đang có (ngoại trừ đổi link ảnh mẫu
+ *       trên mạng sang ảnh trong dự án).</li>
+ *   <li>app.demo-data.showcase=false: chỉ tạo bộ gốc (3 homestay, chưa có đánh giá), bỏ homestay thêm và đánh giá minh họa.</li>
+ *   <li>Ngược lại: khi bảng users còn trống thì chỉ tạo tài khoản Admin từ app.admin.email và app.admin.password.</li>
  * </ul>
  * Tài khoản mẫu (mật khẩu đều là 123456):
  *   admin@staygo.vn  - ADMIN
@@ -33,12 +38,19 @@ import java.math.BigDecimal;
 @RequiredArgsConstructor
 public class DataInitializer implements CommandLineRunner {
 
+    private static final String REMOTE_IMAGE_PREFIX = "https://images.unsplash.com";
+
     private final UserRepository userRepository;
     private final HomestayRepository homestayRepository;
+    private final BookingRepository bookingRepository;
+    private final ReviewRepository reviewRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Value("${app.demo-data:false}")
     private boolean demoData;
+
+    @Value("${app.demo-data.showcase:true}")
+    private boolean showcase;
 
     @Value("${app.admin.email:}")
     private String adminEmail;
@@ -49,51 +61,118 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
+        if (demoData) {
+            seedDemo();
+            return;
+        }
         if (userRepository.count() > 0) {
             return; // đã có dữ liệu thì không tạo lại
         }
-        if (!demoData) {
-            createFirstAdmin();
-            return;
+        createFirstAdmin();
+    }
+
+    private void seedDemo() {
+        ensureUser("admin@staygo.vn", "Quản trị viên", Role.ADMIN);
+        User host = ensureUser("host@staygo.vn", "Nguyễn Văn Chủ", Role.HOST);
+        ensureUser("user@staygo.vn", "Trần Thị Khách", Role.USER);
+
+        int added = 0;
+        for (SampleData.Home home : SampleData.BASE) {
+            added += ensureHome(host, home) ? 1 : 0;
+        }
+        if (showcase) {
+            for (SampleData.Home home : SampleData.SHOWCASE) {
+                added += ensureHome(host, home) ? 1 : 0;
+            }
+        }
+        if (added > 0) {
+            log.info("Dữ liệu mẫu: đã thêm {} homestay", added);
+        }
+    }
+
+    /** Tạo homestay mẫu nếu chưa có (so theo tên trong cùng chủ nhà). Trả về true nếu vừa tạo mới. */
+    private boolean ensureHome(User host, SampleData.Home sample) {
+        Homestay existing = homestayRepository.findByHostAndName(host, sample.name()).stream().findFirst().orElse(null);
+        if (existing != null) {
+            useLocalImages(existing, sample);
+            if (showcase && existing.getReviews().isEmpty()) {
+                addReviews(existing, sample);
+            }
+            return false;
         }
 
-        createUser("admin@staygo.vn", "Quản trị viên", Role.ADMIN);
-        User host = createUser("host@staygo.vn", "Nguyễn Văn Chủ", Role.HOST);
-        createUser("user@staygo.vn", "Trần Thị Khách", Role.USER);
+        Homestay h = new Homestay();
+        h.setHost(host);
+        h.setName(sample.name());
+        h.setCity(sample.city());
+        h.setAddress(sample.address());
+        h.setDescription(sample.description());
+        h.setAmenities(sample.amenities());
+        h.setImageUrl(sample.image());
+        for (SampleData.Room r : sample.rooms()) {
+            Room room = new Room();
+            room.setHomestay(h);
+            room.setName(r.name());
+            room.setPricePerNight(BigDecimal.valueOf(r.price()));
+            room.setCapacity(r.capacity());
+            room.setImageUrl(r.image());
+            room.setDescription(r.description());
+            h.getRooms().add(room);
+        }
+        h = homestayRepository.save(h);
+        if (showcase) {
+            addReviews(h, sample);
+        }
+        return true;
+    }
 
-        Homestay dalat = createHomestay(host, "Mây Lang Thang Homestay", "Đà Lạt",
-                "12 Đường Trần Hưng Đạo, Phường 10, Đà Lạt",
-                "Homestay gỗ thông giữa đồi, săn mây buổi sáng, cách chợ Đà Lạt 2km.",
-                "Wifi, Bữa sáng, Chỗ đậu xe, Lò sưởi",
-                "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800");
-        addRoom(dalat, "Phòng đôi view đồi thông", 550000, 2,
-                "https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=800");
-        addRoom(dalat, "Phòng gia đình gác mái", 900000, 4,
-                "https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800");
+    /** Homestay mẫu tạo từ bản cũ dùng link ảnh trên mạng; đổi sang ảnh trong dự án để chạy được khi không có mạng. */
+    private void useLocalImages(Homestay h, SampleData.Home sample) {
+        if (h.getImageUrl() != null && h.getImageUrl().startsWith(REMOTE_IMAGE_PREFIX)) {
+            h.setImageUrl(sample.image());
+        }
+        for (Room room : h.getRooms()) {
+            if (room.getImageUrl() == null || !room.getImageUrl().startsWith(REMOTE_IMAGE_PREFIX)) {
+                continue;
+            }
+            sample.rooms().stream().filter(r -> r.name().equals(room.getName())).findFirst()
+                    .ifPresent(r -> room.setImageUrl(r.image()));
+        }
+    }
 
-        Homestay hoian = createHomestay(host, "Phố Cổ Lantern House", "Hội An",
-                "45 Nguyễn Thị Minh Khai, Hội An, Quảng Nam",
-                "Nhà cổ cải tạo, đi bộ 5 phút tới phố đèn lồng, miễn phí xe đạp.",
-                "Wifi, Xe đạp miễn phí, Bể bơi, Bữa sáng",
-                "https://images.unsplash.com/photo-1582719508461-905c673771fd?w=800");
-        addRoom(hoian, "Phòng tiêu chuẩn sân vườn", 450000, 2,
-                "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800");
-        addRoom(hoian, "Phòng deluxe ban công", 750000, 3,
-                "https://images.unsplash.com/photo-1618773928121-c32242e63f39?w=800");
+    /** Mỗi đánh giá đi kèm một đơn đã hoàn tất trong quá khứ (đánh giá chỉ viết được cho đơn hoàn tất). */
+    private void addReviews(Homestay homestay, SampleData.Home sample) {
+        if (homestay.getRooms().isEmpty()) {
+            return;
+        }
+        Room[] rooms = homestay.getRooms().toArray(new Room[0]);
+        int index = 0;
+        for (SampleData.Review r : sample.reviews()) {
+            Room room = rooms[index % rooms.length];
+            LocalDate checkIn = LocalDate.now().minusDays(20L + 9L * index);
+            User reviewer = ensureReviewer(r.reviewer());
 
-        Homestay sapa = createHomestay(host, "Sapa Cloud Valley", "Sa Pa",
-                "Bản Cát Cát, Sa Pa, Lào Cai",
-                "Nhà sàn nhìn thung lũng Mường Hoa, có tour trekking bản làng.",
-                "Wifi, Bữa sáng, Tour trekking, Lò sưởi",
-                "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=800");
-        addRoom(sapa, "Phòng dorm 6 giường", 200000, 1,
-                "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=800");
-        addRoom(sapa, "Bungalow view thung lũng", 1200000, 2,
-                "https://images.unsplash.com/photo-1602002418082-a4443e081dd1?w=800");
+            Booking booking = new Booking();
+            booking.setUser(reviewer);
+            booking.setRoom(room);
+            booking.setCheckIn(checkIn);
+            booking.setCheckOut(checkIn.plusDays(2));
+            booking.setGuests(Math.min(2, room.getCapacity()));
+            booking.setTotalPrice(room.getPricePerNight().multiply(BigDecimal.valueOf(2)));
+            booking.setStatus(BookingStatus.COMPLETED);
+            booking.setCreatedAt(checkIn.minusDays(7).atTime(LocalTime.of(9, 0)));
+            booking = bookingRepository.save(booking);
 
-        homestayRepository.save(dalat);
-        homestayRepository.save(hoian);
-        homestayRepository.save(sapa);
+            Review review = new Review();
+            review.setBooking(booking);
+            review.setUser(reviewer);
+            review.setHomestay(homestay);
+            review.setRating(r.rating());
+            review.setComment(r.comment());
+            review.setCreatedAt(checkIn.plusDays(3).atTime(LocalTime.of(10, 30)));
+            reviewRepository.save(review);
+            index++;
+        }
     }
 
     private void createFirstAdmin() {
@@ -111,37 +190,28 @@ public class DataInitializer implements CommandLineRunner {
         log.info("Đã tạo tài khoản Admin đầu tiên");
     }
 
-    private User createUser(String email, String name, Role role) {
-        User u = new User();
-        u.setEmail(email);
-        u.setFullName(name);
-        u.setPassword(passwordEncoder.encode("123456"));
-        u.setPhone("0900000000");
-        u.setRole(role);
-        return userRepository.save(u);
+    private User ensureUser(String email, String name, Role role) {
+        return userRepository.findByEmail(email).orElseGet(() -> {
+            User u = new User();
+            u.setEmail(email);
+            u.setFullName(name);
+            u.setPassword(passwordEncoder.encode("123456"));
+            u.setPhone("0900000000");
+            u.setRole(role);
+            return userRepository.save(u);
+        });
     }
 
-    private Homestay createHomestay(User host, String name, String city, String address,
-                                    String desc, String amenities, String image) {
-        Homestay h = new Homestay();
-        h.setHost(host);
-        h.setName(name);
-        h.setCity(city);
-        h.setAddress(address);
-        h.setDescription(desc);
-        h.setAmenities(amenities);
-        h.setImageUrl(image);
-        return h;
-    }
-
-    private void addRoom(Homestay h, String name, long price, int capacity, String image) {
-        Room r = new Room();
-        r.setHomestay(h);
-        r.setName(name);
-        r.setPricePerNight(BigDecimal.valueOf(price));
-        r.setCapacity(capacity);
-        r.setImageUrl(image);
-        r.setDescription("Phòng sạch sẽ, đầy đủ tiện nghi, có phòng tắm riêng.");
-        h.getRooms().add(r);
+    /** Người đánh giá mẫu: mật khẩu ngẫu nhiên không ai biết nên không đăng nhập được. */
+    private User ensureReviewer(int index) {
+        String email = "khach.mau" + (index + 1) + "@staygo.vn";
+        return userRepository.findByEmail(email).orElseGet(() -> {
+            User u = new User();
+            u.setEmail(email);
+            u.setFullName(SampleData.REVIEWERS.get(index));
+            u.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+            u.setRole(Role.USER);
+            return userRepository.save(u);
+        });
     }
 }

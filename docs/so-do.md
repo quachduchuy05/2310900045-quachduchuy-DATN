@@ -10,6 +10,7 @@ Sơ đồ viết bằng Mermaid, hiển thị trực tiếp trên GitHub.
 6. [Tìm phòng bằng câu nói](#6-tìm-phòng-bằng-câu-nói)
 7. [Duyệt bài đăng homestay](#7-duyệt-bài-đăng-homestay)
 8. [Hủy đơn và hoàn tiền](#8-hủy-đơn-và-hoàn-tiền)
+9. [Lịch trình AI gắn dữ liệu thật](#9-lịch-trình-ai-gắn-dữ-liệu-thật)
 
 ## 1. Use case
 
@@ -308,3 +309,27 @@ sequenceDiagram
 ```
 
 Thanh toán trùng, hoặc tiền đến khi phòng đã có người khác đặt, cũng tạo khoản chờ hoàn.
+
+## 9. Lịch trình AI gắn dữ liệu thật
+
+AI chỉ được chọn trong các phòng **thật, còn trống đúng ngày đi**. Phòng AI chọn có nút đặt ngay.
+
+```mermaid
+sequenceDiagram
+    actor K as Khách
+    participant W as Staygo
+    participant DB as CSDL
+    participant G as Gemini
+
+    K->>W: Điểm đến, ngày đi, số người, ngân sách, sở thích
+    W->>DB: Phòng còn trống ngày đó, đủ chỗ, giá phù hợp
+    DB-->>W: Danh sách phòng và điểm đánh giá
+    W->>G: Yêu cầu + danh sách phòng thật (có mã phòng)
+    G-->>W: Lịch trình, gắn thẻ [[room:mã]] sau phòng đã chọn
+    W->>W: Kiểm tra từng mã với danh sách thật, bỏ mã lạ và thẻ lặp
+    W-->>K: Lịch trình + thẻ phòng (giá, tổng tiền, đánh giá)
+    K->>W: Bấm "Đặt phòng này" (đã điền ngày, số khách)
+    W-->>K: Trang xác nhận đặt phòng
+```
+
+Khi chưa có khóa Gemini hoặc AI lỗi, lịch trình mẫu vẫn gắn thẻ phòng rẻ nhất nên khách vẫn đặt được.

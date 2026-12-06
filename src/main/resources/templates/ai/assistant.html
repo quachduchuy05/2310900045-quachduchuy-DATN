@@ -49,7 +49,7 @@
                 <input type="text" th:field="*{interests}" placeholder="ẩm thực, chụp ảnh, thiên nhiên...">
                 <span class="field-error" th:if="${#fields.hasErrors('interests')}" th:errors="*{interests}"></span>
             </label>
-            <button type="submit" class="btn btn-book btn-lg btn-block"><svg class="ic"><use href="#i-spark"/></svg>Lập lịch trình</button>
+            <button type="submit" class="btn btn-book btn-lg btn-block" data-busy="Đang đọc dữ liệu phòng và lập lịch trình, khoảng 30 giây..."><svg class="ic"><use href="#i-spark"/></svg><span>Lập lịch trình</span></button>
         </form>
     </div>
 
@@ -64,30 +64,56 @@
             <span class="badge badge-paid" th:if="${suggestion.fromAi()}">Gemini AI</span>
             <span class="badge" th:unless="${suggestion.fromAi()}">Lịch trình mẫu</span>
         </h3>
-        <pre class="md-src" hidden th:text="${suggestion.content()}"></pre>
+        <pre class="md-src" hidden th:text="${suggestion.content()}"
+             th:data-book-base="@{/bookings/confirm(checkIn=${suggestion.checkIn()},checkOut=${suggestion.checkOut()},guests=${suggestion.guests()})}"></pre>
         <div class="md-out"></div>
 
         <th:block th:if="${!#lists.isEmpty(suggestion.suggestedRooms())}">
-            <h3>Phòng còn trống trên Staygo</h3>
-            <p class="muted small" th:text="'Từ ' + ${#temporals.format(suggestion.checkIn(), 'dd/MM/yyyy')} + ' đến ' + ${#temporals.format(suggestion.checkOut(), 'dd/MM/yyyy')} + ', ' + ${suggestion.guests()} + ' khách'"></p>
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th>Phòng</th><th>Homestay</th><th>Giá / đêm</th><th>Sức chứa</th><th></th></tr></thead>
-                    <tbody>
-                    <tr th:each="r : ${suggestion.suggestedRooms()}">
-                        <td th:text="${r.name}">Phòng</td>
-                        <td th:text="${r.homestay.name}">Homestay</td>
-                        <td class="price"><span th:text="${#numbers.formatDecimal(r.pricePerNight, 0, 'POINT', 0, 'COMMA')}">0</span>đ</td>
-                        <td th:text="${r.capacity}">2</td>
-                        <td>
-                            <a class="btn btn-sm btn-book" th:href="@{/bookings/confirm(roomId=${r.id},checkIn=${suggestion.checkIn()},checkOut=${suggestion.checkOut()},guests=${suggestion.guests()})}">Đặt ngay</a>
-                            <a class="btn btn-sm btn-outline" th:href="@{/homestays/{id}(id=${r.homestay.id})}">Xem</a>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
+            <h3>Phòng còn trống để đặt ngay</h3>
+            <p class="muted small">Đọc từ dữ liệu thật của Staygo:
+                <b th:text="${#lists.size(suggestion.suggestedRooms())}">3</b> phòng còn trống từ
+                <span th:text="${#temporals.format(suggestion.checkIn(), 'dd/MM/yyyy')} + ' đến ' + ${#temporals.format(suggestion.checkOut(), 'dd/MM/yyyy')}"></span>
+                (<span th:text="${suggestion.nights()}">2</span> đêm), <span th:text="${suggestion.guests()}">2</span> khách.</p>
+            <div class="ai-rooms">
+                <article class="ai-room" th:each="r : ${suggestion.suggestedRooms()}"
+                         th:classappend="${suggestion.recommendedRoomIds().contains(r.id)} ? 'is-picked'"
+                         th:with="rating=${suggestion.ratings().get(r.homestay.id)}">
+                    <div class="ai-room-img">
+                        <img th:src="${#strings.isEmpty(r.imageUrl)} ? @{/images/placeholder.svg} : ${r.imageUrl}" th:alt="${r.name}" loading="lazy">
+                        <span class="badge badge-paid ai-pick" th:if="${suggestion.recommendedRoomIds().contains(r.id)}">
+                            <svg class="ic"><use href="#i-spark"/></svg><th:block th:text="${suggestion.fromAi()} ? 'AI đề xuất' : 'Gợi ý chính'">AI đề xuất</th:block></span>
+                    </div>
+                    <div class="ai-room-body">
+                        <h4 th:text="${r.homestay.name}">Homestay</h4>
+                        <div class="muted small">
+                            <span th:text="${r.homestay.city} + ' · ' + ${r.name}">Phòng</span>
+                            <span th:if="${rating != null}" class="ai-rating"
+                                  th:text="'★ ' + ${#numbers.formatDecimal(rating.average(), 1, 1, 'COMMA')} + ' (' + ${rating.count()} + ')'"></span>
+                        </div>
+                        <div class="ai-room-price">
+                            <b th:text="${#numbers.formatDecimal(r.pricePerNight, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</b><small> / đêm</small>
+                            <span class="muted small"
+                                  th:text="'Tổng ' + ${suggestion.nights()} + ' đêm: ' + ${#numbers.formatDecimal(r.pricePerNight * suggestion.nights(), 0, 'POINT', 0, 'COMMA')} + 'đ'"></span>
+                        </div>
+                        <div class="muted small" th:text="'Tối đa ' + ${r.capacity} + ' khách'">Tối đa 2 khách</div>
+                        <div class="tags" th:if="${!#strings.isEmpty(r.homestay.amenities)}">
+                            <span th:each="a, s : ${#strings.listSplit(r.homestay.amenities, ',')}" th:if="${s.index < 3}"
+                                  th:text="${#strings.trim(a)}">Wifi</span>
+                        </div>
+                        <div class="ai-room-actions">
+                            <a class="btn btn-sm btn-book" th:href="@{/bookings/confirm(roomId=${r.id},checkIn=${suggestion.checkIn()},checkOut=${suggestion.checkOut()},guests=${suggestion.guests()})}">Đặt phòng này</a>
+                            <a class="btn btn-sm btn-outline" th:href="@{/homestays/{id}(id=${r.homestay.id})}">Xem homestay</a>
+                        </div>
+                    </div>
+                </article>
             </div>
         </th:block>
+
+        <div class="alert alert-info" th:if="${#lists.isEmpty(suggestion.suggestedRooms())}">
+            <p style="margin:0 0 10px">Chưa có phòng trống phù hợp ngân sách và ngày đi này. Bạn có thể:</p>
+            <a class="btn btn-sm btn-book" th:href="@{/homestays(keyword=${form.destination})}">Xem mọi homestay tại <span th:text="${form.destination}">điểm đến</span></a>
+            <a class="btn btn-sm btn-outline" th:href="@{/homestays}">Khám phá điểm đến khác</a>
+        </div>
     </div>
 
     <div class="card" th:if="${!#lists.isEmpty(history)}">
@@ -109,5 +135,21 @@
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <script th:src="@{/js/md.js}"></script>
+<script>
+    // Gemini mất vài chục giây: báo đang xử lý và chặn bấm hai lần (mỗi lần bấm tốn một lượt AI)
+    document.querySelectorAll('button[data-busy]').forEach(function (button) {
+        var label = button.querySelector('span').textContent;
+        button.form.addEventListener('submit', function () {
+            if (!button.form.checkValidity()) return;
+            button.setAttribute('disabled', '');
+            button.querySelector('span').textContent = button.getAttribute('data-busy');
+        });
+        // Bấm Quay lại thì trình duyệt có thể giữ nguyên trang cũ: trả nút về trạng thái bấm được
+        window.addEventListener('pageshow', function () {
+            button.removeAttribute('disabled');
+            button.querySelector('span').textContent = label;
+        });
+    });
+</script>
 </body>
 </html>

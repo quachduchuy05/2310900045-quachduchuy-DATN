@@ -7,7 +7,7 @@ Website đặt phòng homestay tại Việt Nam, tích hợp trợ lý du lịch
 | Vai trò | Chức năng chính |
 |---|---|
 | **Khách vãng lai** | Xem và tìm homestay theo từ khóa, ngày còn phòng, số khách, giá; tìm bằng câu nói tự nhiên; xem đánh giá; đăng ký, đăng nhập (mật khẩu hoặc Google) |
-| **Khách (USER)** | Đặt phòng, xem tổng tiền trước khi xác nhận; thanh toán VNPay hoặc chuyển khoản QR; hủy đơn (đơn đã thanh toán được hoàn tiền theo chính sách); đếm ngược thời gian giữ phòng; xem lịch sử giao dịch, lý do thất bại và in biên lai; đánh giá sau khi ở; lập lịch trình bằng AI; sửa hồ sơ, đổi mật khẩu; xin làm chủ nhà |
+| **Khách (USER)** | Đặt phòng, xem tổng tiền trước khi xác nhận; thanh toán VNPay hoặc chuyển khoản QR; hủy đơn (đơn đã thanh toán được hoàn tiền theo chính sách); đếm ngược thời gian giữ phòng; xem lịch sử giao dịch, lý do thất bại và in biên lai; đánh giá sau khi ở; lập lịch trình bằng AI kèm thẻ phòng và nút đặt phòng; sửa hồ sơ, đổi mật khẩu; xin làm chủ nhà |
 | **Chủ nhà (HOST)** | Đăng homestay (chờ Admin duyệt); quản lý phòng, giá và ảnh; theo dõi đơn, doanh thu, giao dịch; cập nhật trạng thái đơn |
 | **Quản trị (ADMIN)** | Thống kê; duyệt yêu cầu làm chủ nhà; duyệt hoặc từ chối bài đăng homestay; khóa tài khoản, đổi vai trò; ẩn homestay; xử lý đơn; xác nhận chuyển khoản; xác nhận đã hoàn tiền; xóa đánh giá vi phạm; xem mọi giao dịch |
 
@@ -30,7 +30,7 @@ Cần có **JDK 21 trở lên**. Các lệnh dưới đây dùng PowerShell trê
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
 
-Mở http://localhost:8080. Dữ liệu mẫu được tạo sẵn và mất khi tắt ứng dụng.
+Mở http://localhost:8080. Dữ liệu mẫu (15 homestay ở 14 điểm đến, kèm đánh giá) được tạo sẵn và mất khi tắt ứng dụng.
 
 ### Cách 2: chạy với MySQL
 
@@ -46,6 +46,16 @@ Mở http://localhost:8080. Dữ liệu mẫu được tạo sẵn và mất khi
 ```
 
 Ứng dụng tự tạo database `staygo` và các bảng. Nếu muốn tạo bằng tay, chạy lần lượt [database/create-database.sql](database/create-database.sql) rồi [database/schema.sql](database/schema.sql).
+
+### Nạp thêm dữ liệu mẫu vào CSDL đang dùng
+
+Muốn có đủ homestay và đánh giá để demo mà không xóa dữ liệu cũ, chạy một lần:
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--app.demo-data=true"
+```
+
+Hệ thống chỉ **bổ sung phần còn thiếu** (so theo tên homestay), không xóa hay ghi đè. Ảnh mẫu (nguồn Unsplash, dùng theo Unsplash License) nằm trong `static/images/sample` nên chạy được khi không có mạng. Đặt `app.demo-data.showcase=false` nếu chỉ muốn 3 homestay gốc.
 
 ### Tài khoản mẫu (khi `app.demo-data=true`)
 
@@ -118,6 +128,7 @@ docs/           Sơ đồ
 - **Chống đặt trùng:** khóa dòng phòng (`SELECT ... FOR UPDATE`) rồi kiểm tra khoảng ngày giao nhau trong cùng giao dịch.
 - **Thanh toán an toàn:** kiểm tra chữ ký HMAC-SHA512 và số tiền VNPay trả về; xử lý lặp lại không cộng trùng.
 - **AI có kiểm soát:** AI chỉ tạo bộ lọc hoặc văn bản gợi ý; kết quả phòng lấy từ CSDL; dữ liệu AI trả về được kiểm tra lại; email và số điện thoại được che trước khi gửi.
+- **AI gắn dữ liệu thật, bấm là đặt được:** lịch trình đọc phòng còn trống đúng ngày đi (giá, tiện ích, điểm đánh giá, tổng tiền) từ CSDL; phòng AI chọn có nút "Đặt phòng này" điền sẵn ngày và số khách; mã phòng AI tự nghĩ ra bị loại.
 - **Kiểm duyệt hai bước:** đăng ký làm chủ nhà phải được Admin duyệt; homestay mới cũng phải được duyệt mới hiển thị, bài bị từ chối kèm lý do và gửi lại được. Homestay của tài khoản bị khóa hoặc mất quyền chủ nhà tự ngừng hiển thị.
 - **Ảnh tải lên:** nhận diện loại ảnh theo nội dung file, đổi tên ngẫu nhiên, giới hạn 5MB.
 
