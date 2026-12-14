@@ -57,7 +57,7 @@
             <tr th:each="p : ${payments}">
                 <td>
                     <span th:text="${p.txnRef}">1_123</span>
-                    <div class="muted small" th:if="${!#strings.isEmpty(p.vnpTransactionNo) and !p.test}" th:text="'VNPay: ' + ${p.vnpTransactionNo}"></div>
+                    <div class="muted small" th:if="${!#strings.isEmpty(p.vnpTransactionNo) and !p.test}" th:text="(${p.method == 'QR'} ? 'Mã ngân hàng: ' : 'VNPay: ') + ${p.vnpTransactionNo}"></div>
                 </td>
                 <td th:text="${#temporals.format(p.paidAt != null ? p.paidAt : p.createdAt, 'dd/MM/yyyy HH:mm')}"></td>
                 <td>

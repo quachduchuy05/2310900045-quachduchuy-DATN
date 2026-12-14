@@ -1,5 +1,6 @@
 package com.quachduchuy.controller;
 
+import com.quachduchuy.config.SepaySettings;
 import com.quachduchuy.config.VietQrSettings;
 import com.quachduchuy.entity.Booking;
 import com.quachduchuy.service.BookingService;
@@ -32,6 +33,7 @@ public class PaymentController {
     private final UserService userService;
     private final BookingService bookingService;
     private final VietQrSettings vietQrSettings;
+    private final SepaySettings sepaySettings;
 
     /** Bước 1: khách bấm "Thanh toán VNPay" → chuyển sang trang VNPay. */
     @PostMapping("/create/{bookingId}")
@@ -83,6 +85,7 @@ public class PaymentController {
         model.addAttribute("deadline", bookingService.paymentDeadline(booking));
         model.addAttribute("secondsLeft", bookingService.secondsLeftToPay(booking));
         model.addAttribute("qrUrl", vietQrSettings.imageUrl(booking.getTotalPrice(), content));
+        model.addAttribute("autoConfirm", sepaySettings.isEnabled() && vietQrSettings.isConfigured());
         return "payment/qr";
     }
 

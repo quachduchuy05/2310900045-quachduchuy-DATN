@@ -11,6 +11,7 @@ Sơ đồ viết bằng Mermaid, hiển thị trực tiếp trên GitHub.
 7. [Duyệt bài đăng homestay](#7-duyệt-bài-đăng-homestay)
 8. [Hủy đơn và hoàn tiền](#8-hủy-đơn-và-hoàn-tiền)
 9. [Lịch trình AI gắn dữ liệu thật](#9-lịch-trình-ai-gắn-dữ-liệu-thật)
+10. [Tự xác nhận chuyển khoản bằng SePay](#10-tự-xác-nhận-chuyển-khoản-bằng-sepay)
 
 ## 1. Use case
 
@@ -333,3 +334,30 @@ sequenceDiagram
 ```
 
 Khi chưa có khóa Gemini hoặc AI lỗi, lịch trình mẫu vẫn gắn thẻ phòng rẻ nhất nên khách vẫn đặt được.
+
+## 10. Tự xác nhận chuyển khoản bằng SePay
+
+SePay báo biến động số dư của tài khoản ngân hàng qua webhook, nên đơn chuyển khoản QR không cần quản trị viên bấm xác nhận. Cách cấu hình: [huong-dan-sepay.md](huong-dan-sepay.md).
+
+```mermaid
+sequenceDiagram
+    actor K as Khách
+    participant B as Ngân hàng
+    participant S as SePay
+    participant W as Staygo
+
+    K->>B: Quét mã QR, chuyển đúng số tiền, nội dung "STAYGO 12"
+    B-->>S: Biến động số dư
+    S->>W: POST /payment/sepay-webhook (kèm chữ ký HMAC hoặc khóa API)
+    W->>W: Kiểm tra chữ ký, tài khoản nhận, giao dịch "tiền vào"
+    W->>W: Tìm đơn 12, khóa đơn, kiểm tra giao dịch chưa xử lý
+    alt Đủ tiền
+        W->>W: Giao dịch SUCCESS, đơn PAID
+    else Thiếu tiền
+        W->>W: Giao dịch FAILED, tạo khoản chờ hoàn
+    else Dư tiền
+        W->>W: Đơn PAID, phần dư thành khoản chờ hoàn
+    end
+    W-->>S: 200 {"success": true}
+    W-->>K: Trang đơn tự cập nhật sau vài giây
+```

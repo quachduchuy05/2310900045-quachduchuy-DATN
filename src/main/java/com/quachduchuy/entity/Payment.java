@@ -46,6 +46,10 @@ public class Payment {
     @Column(length = 10)
     private String method; // "QR" = chuyển khoản QR; null = VNPay
 
+    /** Mã giao dịch phía SePay khi tiền về được tự xác nhận; duy nhất nên một giao dịch không bị tính hai lần. */
+    @Column(length = 50, unique = true)
+    private String bankTransactionId;
+
     private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime paidAt;
 

@@ -47,6 +47,15 @@ public class VietQrSettings {
         this.accountName = demo ? "STAYGO DEMO" : name;
     }
 
+    /** Giao dịch tiền về có vào đúng tài khoản (hoặc tài khoản ảo) đã cấu hình không. Mô phỏng thì luôn false. */
+    public boolean receives(String receivedAccount, String receivedSubAccount) {
+        return configured && (sameAccount(receivedAccount) || sameAccount(receivedSubAccount));
+    }
+
+    private boolean sameAccount(String other) {
+        return other != null && !other.isBlank() && other.replace(" ", "").equalsIgnoreCase(accountNumber);
+    }
+
     /** Khách có được chọn thanh toán bằng QR không. */
     public boolean isEnabled() {
         return configured || demo;

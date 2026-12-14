@@ -129,6 +129,15 @@ class PaymentUxTests {
     }
 
     @Test
+    void sepayWebhookIsOffAndQrPageStaysManualUntilConfigured() throws Exception {
+        mvc.perform(post("/payment/sepay-webhook").contentType("application/json").content("{}"))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(get("/payment/qr/" + booking.getId()).with(asGuest()))
+                .andExpect(content().string(containsString("quản trị viên thấy tiền về tài khoản")))
+                .andExpect(content().string(not(containsString("tự xác nhận trong vài giây"))));
+    }
+
+    @Test
     void stateEndpointFollowsBookingAndIsPrivate() throws Exception {
         mvc.perform(get(page("/state")).with(asGuest())).andExpect(jsonPath("$.state").value("PENDING"));
         paymentService.reportTransfer(guest, booking.getId());

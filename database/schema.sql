@@ -50,6 +50,7 @@
         method varchar(10),
         response_code varchar(10),
         bank_code varchar(30),
+        bank_transaction_id varchar(50),
         txn_ref varchar(50) not null,
         vnp_transaction_no varchar(50),
         status enum ('FAILED','PENDING','SUCCESS') not null,
@@ -123,6 +124,9 @@
 
     alter table payments 
        add constraint UK4ep1o8bar8umvb8vdt3f1awyu unique (txn_ref);
+
+    alter table payments
+       add constraint uk_payments_bank_transaction_id unique (bank_transaction_id);
 
     alter table reviews 
        add constraint UK3p9j9vyr1qofbcxju65es206r unique (booking_id);

@@ -35,13 +35,17 @@ public class SecurityConfig {
                 .requestMatchers("/", "/homestays/**", "/login", "/register",
                         "/css/**", "/js/**", "/images/**", "/uploads/**", "/error", "/error/**",
                         // VNPay gọi về / chuyển khách về, dữ liệu được xác thực bằng chữ ký
-                        "/payment/vnpay-return", "/payment/vnpay-ipn").permitAll()
+                        "/payment/vnpay-return", "/payment/vnpay-ipn",
+                        // SePay báo tiền về, được xác thực bằng chữ ký hoặc khóa API (SepayWebhookVerifier)
+                        "/payment/sepay-webhook").permitAll()
                 // Khu vực riêng theo vai trò
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/host/**").hasAnyRole("HOST", "ADMIN")
                 // Còn lại (đặt phòng, thanh toán, AI...) chỉ cần đăng nhập
                 .anyRequest().authenticated()
             )
+            // Máy chủ SePay gọi vào nên không có token CSRF của trình duyệt
+            .csrf(csrf -> csrf.ignoringRequestMatchers("/payment/sepay-webhook"))
             .addFilterBefore(new AccountStatusFilter(userRepository), AuthorizationFilter.class)
             .formLogin(form -> form
                 .loginPage("/login")

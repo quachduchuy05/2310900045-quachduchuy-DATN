@@ -17,6 +17,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findByTxnRef(String txnRef);
 
+    boolean existsByBankTransactionId(String bankTransactionId);
+
     String WITH_DETAILS = """
             SELECT p FROM Payment p
             JOIN FETCH p.booking b JOIN FETCH b.user u

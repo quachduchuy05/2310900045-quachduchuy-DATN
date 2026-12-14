@@ -1,6 +1,7 @@
 package com.quachduchuy.service;
 
 import com.quachduchuy.config.VietQrSettings;
+import com.quachduchuy.dto.SepayTransaction;
 import com.quachduchuy.entity.*;
 import com.quachduchuy.exception.BusinessException;
 import com.quachduchuy.exception.PaymentException;
@@ -16,6 +17,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Nghiệp vụ thanh toán: tạo giao dịch và xử lý kết quả VNPay trả về. */
 @Slf4j
@@ -127,26 +130,37 @@ public class PaymentService {
         }
     }
 
-    /** Thanh toán thành công → chuyển đơn sang PAID. */
-    private void confirmBooking(Booking booking, Payment payment) {
+    /**
+     * Thanh toán thành công → chuyển đơn sang PAID.
+     *
+     * @return true nếu khoản này làm đơn thành đã thanh toán; false nếu phải hoàn lại toàn bộ khoản
+     */
+    private boolean confirmBooking(Booking booking, Payment payment) {
         switch (booking.getStatus()) {
-            case PENDING -> booking.setStatus(BookingStatus.PAID);
+            case PENDING -> {
+                booking.setStatus(BookingStatus.PAID);
+                return true;
+            }
             case CANCELLED -> {
                 // Đơn từng được trả tiền rồi hủy: không khôi phục, trả lại khoản mới
                 if (refundService.existsFor(booking)) {
                     requireRefund(booking, payment, "Thanh toán thêm cho đơn đã hủy");
-                    return;
+                    return false;
                 }
                 // Đơn đã bị hủy nhưng khách vẫn trả tiền: còn trống thì khôi phục, ngược lại cần hoàn tiền
                 Long roomId = booking.getRoom().getId();
                 bookingService.lockRoom(roomId);
                 if (bookingService.isRoomFree(roomId, booking.getCheckIn(), booking.getCheckOut())) {
                     booking.setStatus(BookingStatus.PAID);
-                } else {
-                    requireRefund(booking, payment, "Đã thanh toán nhưng phòng không còn trống");
+                    return true;
                 }
+                requireRefund(booking, payment, "Đã thanh toán nhưng phòng không còn trống");
+                return false;
             }
-            case PAID, COMPLETED -> requireRefund(booking, payment, "Khách thanh toán trùng");
+            default -> {
+                requireRefund(booking, payment, "Khách thanh toán trùng");
+                return false;
+            }
         }
     }
 
@@ -208,6 +222,114 @@ public class PaymentService {
         if (!booking.getRoom().getHomestay().isOpen()) {
             throw new BusinessException("Homestay này đang tạm ngưng nhận thanh toán");
         }
+    }
+
+    // ===================== TỰ XÁC NHẬN BẰNG SEPAY =====================
+
+    /** Kết quả xử lý một giao dịch tiền về. */
+    public enum BankTransferOutcome {
+        /** Đã ghi nhận khoản tiền (đơn chuyển sang đã thanh toán, hoặc đã tạo khoản hoàn nếu không nhận được nữa). */
+        CONFIRMED,
+        /** Số tiền ít hơn giá đơn: không xác nhận, tạo khoản hoàn cho số đã nhận. */
+        UNDERPAID,
+        /** Giao dịch này đã xử lý rồi (SePay gửi lại). */
+        DUPLICATE,
+        /** Không phải khoản của Staygo: tiền ra, sai tài khoản, hoặc nội dung không có mã đơn. */
+        IGNORED
+    }
+
+    private static final Pattern ORDER_CODE = Pattern.compile("(?i)STAYGO\\s*(\\d{1,12})(?!\\d)");
+    private static final BigDecimal MAX_TRANSFER = new BigDecimal("1000000000000");
+
+    /**
+     * Xử lý thông báo tiền về từ SePay: tìm đơn theo nội dung "STAYGO &lt;số đơn&gt;", đối chiếu số tiền rồi tự xác nhận.
+     * Gọi lại nhiều lần với cùng một giao dịch chỉ tính một lần (khóa theo mã giao dịch của SePay).
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public BankTransferOutcome handleBankTransfer(SepayTransaction tx) {
+        BigDecimal received = tx.transferAmount();
+        if (tx.id() == null || !"in".equalsIgnoreCase(tx.transferType())
+                || received == null || received.signum() <= 0 || received.compareTo(MAX_TRANSFER) >= 0
+                || !vietQrSettings.receives(tx.accountNumber(), tx.subAccount())) {
+            return BankTransferOutcome.IGNORED;
+        }
+        Long bookingId = orderIdOf(tx);
+        if (bookingId == null) {
+            return BankTransferOutcome.IGNORED;
+        }
+        Booking booking;
+        try {
+            booking = bookingService.lockBooking(bookingId);
+        } catch (BusinessException e) {
+            return BankTransferOutcome.IGNORED; // mã đơn không tồn tại
+        }
+        String bankId = String.valueOf(tx.id());
+        if (paymentRepository.existsByBankTransactionId(bankId)) {
+            return BankTransferOutcome.DUPLICATE;
+        }
+
+        BigDecimal total = booking.getTotalPrice();
+        if (received.compareTo(total) < 0) {
+            Payment partial = newBankPayment(booking, tx, received);
+            partial.setStatus(PaymentStatus.FAILED);
+            partial.setResponseCode("UNDERPAID");
+            paymentRepository.save(partial);
+            refundService.create(booking, received, "Chuyển thiếu tiền: nhận " + received.toBigInteger()
+                    + "đ, đơn cần " + total.toBigInteger() + "đ (giao dịch " + partial.getTxnRef() + ")", null);
+            booking.setNote(bookingService.appendNote(booking.getNote(), "Chuyển khoản thiếu tiền - CẦN HOÀN TIỀN"));
+            return BankTransferOutcome.UNDERPAID;
+        }
+
+        // Khách đã bấm "Tôi đã chuyển khoản" thì dùng lại giao dịch chờ đó thay vì tạo thêm một dòng
+        Payment payment = paymentRepository.findByBookingOrderByCreatedAtDesc(booking).stream()
+                .filter(p -> METHOD_QR.equals(p.getMethod()) && p.getStatus() == PaymentStatus.PENDING && !p.isTest())
+                .findFirst().orElseGet(() -> newBankPayment(booking, tx, received));
+        payment.setAmount(received);
+        payment.setBankTransactionId(bankId);
+        payment.setBankCode(cut(tx.gateway(), 30));
+        payment.setVnpTransactionNo(cut(tx.referenceCode(), 50));
+        payment.setStatus(PaymentStatus.SUCCESS);
+        payment.setPaidAt(LocalDateTime.now());
+        paymentRepository.save(payment);
+
+        boolean applied = confirmBooking(booking, payment);
+        if (applied && received.compareTo(total) > 0) {
+            BigDecimal extra = received.subtract(total);
+            refundService.create(booking, extra, "Chuyển dư " + extra.toBigInteger()
+                    + "đ (giao dịch " + payment.getTxnRef() + ")", null);
+            booking.setNote(bookingService.appendNote(booking.getNote(), "Khách chuyển dư - CẦN HOÀN TIỀN"));
+        }
+        return BankTransferOutcome.CONFIRMED;
+    }
+
+    private Payment newBankPayment(Booking booking, SepayTransaction tx, BigDecimal amount) {
+        Payment payment = new Payment();
+        payment.setBooking(booking);
+        payment.setMethod(METHOD_QR);
+        payment.setTxnRef("SEPAY_" + tx.id());
+        payment.setAmount(amount);
+        payment.setBankTransactionId(String.valueOf(tx.id()));
+        payment.setBankCode(cut(tx.gateway(), 30));
+        payment.setVnpTransactionNo(cut(tx.referenceCode(), 50));
+        return payment;
+    }
+
+    /** Mã đơn trong nội dung chuyển khoản; ngân hàng có thể thêm chữ phía trước hoặc bỏ khoảng trắng. */
+    private static Long orderIdOf(SepayTransaction tx) {
+        for (String text : new String[]{tx.content(), tx.code()}) {
+            if (text == null) {
+                continue;
+            }
+            Matcher m = ORDER_CODE.matcher(text);
+            if (m.find()) {
+                return Long.valueOf(m.group(1));
+            }
+        }
+        return null;
+    }
+
+    private static String cut(String text, int max) {
+        return text == null ? null : text.substring(0, Math.min(text.length(), max));
     }
 
     public List<Payment> pendingTransfers() {

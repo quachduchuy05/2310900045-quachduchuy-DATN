@@ -45,7 +45,12 @@
                 <b th:text="${#temporals.format(deadline, 'HH:mm dd/MM/yyyy')}">hạn</b>,
                 đơn được xác nhận khi quản trị viên duyệt.
             </div>
-            <div class="alert alert-info" th:unless="${account.demo}">
+            <div class="alert alert-info" th:if="${autoConfirm}">
+                Chuyển <b>đúng số tiền</b> và giữ nguyên <b>nội dung chuyển khoản</b> trước
+                <b th:text="${#temporals.format(deadline, 'HH:mm dd/MM/yyyy')}">hạn</b>.
+                Đơn <b>tự xác nhận trong vài giây</b> sau khi tiền về tài khoản, trang này tự cập nhật.
+            </div>
+            <div class="alert alert-info" th:unless="${account.demo or autoConfirm}">
                 Giữ đúng <b>nội dung chuyển khoản</b>. Hãy chuyển trước
                 <b th:text="${#temporals.format(deadline, 'HH:mm dd/MM/yyyy')}">hạn</b> rồi bấm nút bên dưới.
                 Đơn được xác nhận sau khi quản trị viên thấy tiền về tài khoản.
@@ -58,6 +63,7 @@
             <form th:action="@{/payment/qr/{id}/reported(id=${booking.id})}" method="post"
                   onsubmit="return confirm('Bạn đã chuyển khoản xong?')">
                 <button type="submit" class="btn btn-ok btn-lg btn-block" data-pay-action><svg class="ic"><use href="#i-check"/></svg>Tôi đã chuyển khoản</button>
+                <p class="muted small" th:if="${autoConfirm}" style="margin-top:10px">Chỉ cần bấm nếu sau vài phút đơn vẫn chưa tự xác nhận; đơn sẽ được giữ cho quản trị viên kiểm tra.</p>
             </form>
         </aside>
     </div>

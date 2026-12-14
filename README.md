@@ -1,6 +1,6 @@
 # Staygo - Website đặt phòng homestay
 
-Website đặt phòng homestay tại Việt Nam, tích hợp trợ lý du lịch AI (Google Gemini), thanh toán VNPay và chuyển khoản mã QR (VietQR).
+Website đặt phòng homestay tại Việt Nam, tích hợp trợ lý du lịch AI (Google Gemini), thanh toán VNPay và chuyển khoản mã QR (VietQR, tự xác nhận khi tiền về qua SePay).
 
 ## Chức năng
 
@@ -76,6 +76,7 @@ Mật khẩu đều là `123456`. **Không dùng khi đưa website lên mạng.*
 | Gemini AI | `gemini.api-key` | Tìm kiếm dùng bộ quy tắc, lịch trình dùng bản mẫu, đánh giá hiện đoạn trích |
 | Đăng nhập Google | `app.google.client-id`, `app.google.client-secret` | Nút Google tắt |
 | Chuyển khoản QR | `vietqr.bank`, `vietqr.account-number`, `vietqr.account-name` | Hiện **mã QR mô phỏng**, không chuyển được tiền (tắt bằng `vietqr.demo=false`; tự tắt khi VNPay đã cấu hình) |
+| Tự xác nhận chuyển khoản (SePay) | `sepay.webhook-secret` hoặc `sepay.api-key` | Đơn QR chờ quản trị viên xác nhận. Cách bật: [docs/huong-dan-sepay.md](docs/huong-dan-sepay.md) |
 | VNPay | `vnpay.tmn-code`, `vnpay.hash-secret` | Dùng **cổng thanh toán giả lập** |
 
 - Gemini: lấy khóa tại https://aistudio.google.com/apikey
@@ -135,6 +136,6 @@ docs/           Sơ đồ
 ## Hạn chế hiện tại
 
 - Chưa có quên mật khẩu, gửi email, giới hạn số lần đăng nhập sai.
-- Chuyển khoản QR cần quản trị viên xác nhận thủ công.
+- Chuyển khoản QR cần quản trị viên xác nhận thủ công, trừ khi bật SePay (tiền về tự xác nhận; hoàn tiền vẫn thủ công).
 - Hoàn tiền do Admin chuyển thủ công rồi đánh dấu; chưa gọi API hoàn tiền của VNPay. Phần phí giữ lại khi khách hủy muộn chưa tính vào doanh thu.
 - Danh sách chưa phân trang.
