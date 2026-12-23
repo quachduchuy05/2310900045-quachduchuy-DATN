@@ -85,7 +85,7 @@
                         <div class="alert alert-info" th:unless="${room.available}">Phòng tạm ngưng nhận khách.</div>
 
                         <div class="room-form" th:if="${room.available and homestay.approved}">
-                            <form th:action="@{/bookings/confirm}" method="get" sec:authorize="isAuthenticated()">
+                            <form th:action="@{/bookings/confirm}" method="get" sec:authorize="hasRole('USER')">
                                 <input type="hidden" name="roomId" th:value="${room.id}">
                                 <div class="row">
                                     <label>Nhận phòng
@@ -104,6 +104,9 @@
                                 <button type="submit" class="btn btn-book btn-block">Đặt ngay <svg class="ic"><use href="#i-arrow"/></svg></button>
                             </form>
                             <a class="btn btn-book btn-block" sec:authorize="isAnonymous()" th:href="@{/login}">Đăng nhập để đặt phòng</a>
+                            <div class="alert alert-info" sec:authorize="hasAnyRole('ADMIN','HOST')">
+                                Tài khoản quản trị viên và chủ nhà không đặt phòng được. Hãy đăng nhập bằng tài khoản khách.
+                            </div>
                         </div>
                     </div>
                 </article>

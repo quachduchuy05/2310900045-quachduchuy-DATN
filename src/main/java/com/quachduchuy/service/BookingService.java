@@ -69,6 +69,11 @@ public class BookingService {
     // READ_COMMITTED: sau khi giành được khóa phải nhìn thấy đơn mà giao dịch trước vừa ghi
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Booking createBooking(User user, BookingForm form) {
+        // Lớp chặn thứ hai (SecurityConfig đã chặn ở cổng web): chỉ khách mới được đặt phòng
+        if (user.getRole() != Role.USER) {
+            throw new BusinessException("Tài khoản quản trị viên hoặc chủ nhà không thể đặt phòng. "
+                    + "Hãy dùng tài khoản khách.");
+        }
         // ---- Bước 1: kiểm tra dữ liệu ngày ----
         long nights = checkDates(form);
 

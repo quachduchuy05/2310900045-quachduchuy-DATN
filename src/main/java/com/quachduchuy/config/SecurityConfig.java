@@ -1,5 +1,6 @@
 package com.quachduchuy.config;
 
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -41,7 +42,10 @@ public class SecurityConfig {
                 // Khu vực riêng theo vai trò
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/host/**").hasAnyRole("HOST", "ADMIN")
-                // Còn lại (đặt phòng, thanh toán, AI...) chỉ cần đăng nhập
+                // Chỉ khách (USER) mới được đặt phòng; quản trị viên và chủ nhà thì không
+                .requestMatchers("/bookings/confirm").hasRole("USER")
+                .requestMatchers(HttpMethod.POST, "/bookings").hasRole("USER")
+                // Còn lại (xem đơn, thanh toán, AI...) chỉ cần đăng nhập
                 .anyRequest().authenticated()
             )
             // Máy chủ SePay gọi vào nên không có token CSRF của trình duyệt

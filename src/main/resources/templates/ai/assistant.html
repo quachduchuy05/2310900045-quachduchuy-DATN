@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{fragments/layout :: head('Trợ lý AI')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
@@ -65,7 +66,7 @@
             <span class="badge" th:unless="${suggestion.fromAi()}">Lịch trình mẫu</span>
         </h3>
         <pre class="md-src" hidden th:text="${suggestion.content()}"
-             th:data-book-base="@{/bookings/confirm(checkIn=${suggestion.checkIn()},checkOut=${suggestion.checkOut()},guests=${suggestion.guests()})}"></pre>
+             th:data-book-base="${#authorization.expression('hasRole(''USER'')')} ? @{/bookings/confirm(checkIn=${suggestion.checkIn()},checkOut=${suggestion.checkOut()},guests=${suggestion.guests()})} : ''"></pre>
         <div class="md-out"></div>
 
         <th:block th:if="${!#lists.isEmpty(suggestion.suggestedRooms())}">
@@ -101,7 +102,7 @@
                                   th:text="${#strings.trim(a)}">Wifi</span>
                         </div>
                         <div class="ai-room-actions">
-                            <a class="btn btn-sm btn-book" th:href="@{/bookings/confirm(roomId=${r.id},checkIn=${suggestion.checkIn()},checkOut=${suggestion.checkOut()},guests=${suggestion.guests()})}">Đặt phòng này</a>
+                            <a class="btn btn-sm btn-book" sec:authorize="hasRole('USER')" th:href="@{/bookings/confirm(roomId=${r.id},checkIn=${suggestion.checkIn()},checkOut=${suggestion.checkOut()},guests=${suggestion.guests()})}">Đặt phòng này</a>
                             <a class="btn btn-sm btn-outline" th:href="@{/homestays/{id}(id=${r.homestay.id})}">Xem homestay</a>
                         </div>
                     </div>
