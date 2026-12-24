@@ -157,13 +157,12 @@
             </div>
         </section>
 
-        <section class="host-cta" sec:authorize="isAnonymous() or hasAnyRole('HOST','ADMIN')">
+        <section class="host-cta" sec:authorize="isAnonymous()">
             <div>
                 <h3>Bạn có chỗ ở muốn cho thuê?</h3>
                 <p>Đăng homestay, quản lý phòng và theo dõi doanh thu tại một nơi.</p>
             </div>
-            <a class="btn" sec:authorize="isAnonymous()" th:href="@{/register}">Đăng ký làm chủ nhà</a>
-            <a class="btn" sec:authorize="hasAnyRole('HOST','ADMIN')" th:href="@{/host}">Quản lý nhà của tôi</a>
+            <a class="btn" th:href="@{/register}">Đăng ký làm chủ nhà</a>
         </section>
     </div>
 </main>

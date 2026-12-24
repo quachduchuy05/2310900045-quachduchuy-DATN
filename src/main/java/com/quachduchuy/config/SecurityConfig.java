@@ -55,7 +55,8 @@ public class SecurityConfig {
                         "/payment/sepay-webhook").permitAll()
                 // Khu vực riêng theo vai trò
                 .requestMatchers("/admin/**").hasRole("ADMIN")
-                .requestMatchers("/host/**").hasAnyRole("HOST", "ADMIN")
+                // Khu quản lý nhà chỉ dành cho chủ nhà; admin có khu /admin riêng
+                .requestMatchers("/host/**").hasRole("HOST")
                 // Khu vực của khách (đặt phòng, đơn, thanh toán, trợ lý AI): chỉ vai trò USER.
                 // Quản trị viên và chủ nhà không vào được. Các địa chỉ VNPay/SePay gọi về đã
                 // được permitAll ở trên nên không bị ảnh hưởng.

@@ -154,6 +154,19 @@ class BookingRoleTests {
     }
 
     @Test
+    void adminHasNoHostArea() throws Exception {
+        for (String page : new String[]{"/host", "/host/payments", "/host/homestays/new"}) {
+            mvc.perform(get(page).with(admin())).andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/admin").with(admin()))
+                .andExpect(content().string(not(containsString("Quản lý nhà"))))
+                .andExpect(content().string(containsString("Quản trị")));
+        mvc.perform(get("/host").with(host()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Quản lý nhà")));
+    }
+
+    @Test
     void managementPagesStillWorkAndHideCustomerMenu() throws Exception {
         mvc.perform(get("/admin").with(admin()))
                 .andExpect(status().isOk())
