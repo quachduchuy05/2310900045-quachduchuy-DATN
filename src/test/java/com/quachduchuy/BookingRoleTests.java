@@ -26,6 +26,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Chỉ khách (USER) được đặt phòng; quản trị viên và chủ nhà thì không. */
@@ -127,6 +128,42 @@ class BookingRoleTests {
             userRepository.save(host);
         }
         assertThat(bookingRepository.count()).isZero();
+    }
+
+    @Test
+    void adminAndHostAreSentAwayFromHomePage() throws Exception {
+        mvc.perform(get("/").with(admin())).andExpect(redirectedUrl("/admin"));
+        mvc.perform(get("/").with(host())).andExpect(redirectedUrl("/host"));
+        // khách và người chưa đăng nhập vẫn vào trang chủ bình thường
+        mvc.perform(get("/").with(guest())).andExpect(status().isOk());
+        mvc.perform(get("/")).andExpect(status().isOk());
+    }
+
+    @Test
+    void customerAreaIsClosedToAdminAndHost() throws Exception {
+        for (RequestPostProcessor who : new RequestPostProcessor[]{admin(), host()}) {
+            for (String page : new String[]{"/bookings", "/bookings/1", "/payments", "/ai", "/payment/qr/1"}) {
+                mvc.perform(get(page).with(who)).andExpect(status().isForbidden());
+            }
+        }
+        for (String page : new String[]{"/bookings", "/payments", "/ai"}) {
+            mvc.perform(get(page).with(guest())).andExpect(status().isOk());
+        }
+        // VNPay gọi về vẫn không cần đăng nhập
+        mvc.perform(get("/payment/vnpay-return")).andExpect(status().is(org.hamcrest.Matchers.not(403)));
+    }
+
+    @Test
+    void managementPagesStillWorkAndHideCustomerMenu() throws Exception {
+        mvc.perform(get("/admin").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Đơn của tôi"))))
+                .andExpect(content().string(not(containsString("Trợ lý AI"))));
+        mvc.perform(get("/host").with(host()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Đơn của tôi"))));
+        mvc.perform(get("/bookings").with(guest()))
+                .andExpect(content().string(containsString("Đơn của tôi")));
     }
 
     @Test

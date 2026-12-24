@@ -72,6 +72,20 @@ class BankTransferTests {
         return userRepository.findByEmail(email).orElseThrow();
     }
 
+    /** Một khách khác (không phải chủ đơn), tạo nếu chưa có. */
+    private RequestPostProcessor otherGuest() {
+        if (userRepository.findByEmail("khach.khac@staygo.vn").isEmpty()) {
+            User u = new User();
+            u.setEmail("khach.khac@staygo.vn");
+            u.setFullName("Khách khác");
+            u.setPassword("khong-dang-nhap-duoc");
+            u.setRole(Role.USER);
+            userRepository.save(u);
+        }
+        return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .user("khach.khac@staygo.vn").roles("USER");
+    }
+
     private static RequestPostProcessor guest() {
         return user("user@staygo.vn").roles("USER");
     }
@@ -105,7 +119,9 @@ class BankTransferTests {
                 .andExpect(content().string(containsString("amount=1100000")))
                 .andExpect(content().string(containsString("addInfo=STAYGO%20" + booking.getId())))
                 .andExpect(content().string(containsString("NGUYEN VAN A")));
-        mvc.perform(get(url).with(host())).andExpect(status().isBadRequest());
+        // khách khác không xem được; chủ nhà thì không có khu vực này
+        mvc.perform(get(url).with(otherGuest())).andExpect(status().isBadRequest());
+        mvc.perform(get(url).with(host())).andExpect(status().isForbidden());
     }
 
     @Test

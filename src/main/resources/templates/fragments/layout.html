@@ -47,10 +47,10 @@
         <div class="nav-menu">
             <nav class="nav-links">
                 <a th:href="@{/homestays}">Khám phá</a>
-                <a th:href="@{/ai}">Trợ lý AI</a>
+                <a sec:authorize="isAnonymous() or hasRole('USER')" th:href="@{/ai}">Trợ lý AI</a>
                 <th:block sec:authorize="isAuthenticated()">
-                    <a th:href="@{/bookings}">Đơn của tôi</a>
-                    <a th:href="@{/payments}">Thanh toán</a>
+                    <a sec:authorize="hasRole('USER')" th:href="@{/bookings}">Đơn của tôi</a>
+                    <a sec:authorize="hasRole('USER')" th:href="@{/payments}">Thanh toán</a>
                     <a sec:authorize="hasAnyRole('HOST','ADMIN')" th:href="@{/host}">Quản lý nhà</a>
                     <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin}">Quản trị</a>
                 </th:block>
@@ -68,14 +68,14 @@
                     <div class="dropdown">
                         <div class="who" th:text="${#authentication.name}">email</div>
                         <a th:href="@{/profile}"><svg class="ic"><use href="#i-user"/></svg>Hồ sơ cá nhân</a>
-                        <a th:href="@{/bookings}"><svg class="ic"><use href="#i-calendar"/></svg>Đơn đặt phòng</a>
-                        <a th:href="@{/payments}"><svg class="ic"><use href="#i-wallet"/></svg>Lịch sử thanh toán</a>
+                        <a sec:authorize="hasRole('USER')" th:href="@{/bookings}"><svg class="ic"><use href="#i-calendar"/></svg>Đơn đặt phòng</a>
+                        <a sec:authorize="hasRole('USER')" th:href="@{/payments}"><svg class="ic"><use href="#i-wallet"/></svg>Lịch sử thanh toán</a>
                         <form th:action="@{/logout}" method="post">
                             <button type="submit"><svg class="ic"><use href="#i-logout"/></svg>Đăng xuất</button>
                         </form>
                     </div>
                 </details>
-                <a class="btn btn-book" th:href="@{/homestays}">Đặt phòng</a>
+                <a class="btn btn-book" sec:authorize="isAnonymous() or hasRole('USER')" th:href="@{/homestays}">Đặt phòng</a>
             </div>
         </div>
     </div>
@@ -112,12 +112,12 @@
             <h4>Khám phá</h4>
             <a th:href="@{/homestays}">Tất cả homestay</a>
             <a th:href="@{/homestays(sort='rating')}">Được đánh giá cao</a>
-            <a th:href="@{/ai}">Trợ lý du lịch AI</a>
+            <a sec:authorize="isAnonymous() or hasRole('USER')" th:href="@{/ai}">Trợ lý du lịch AI</a>
         </div>
         <div>
             <h4>Tài khoản</h4>
-            <a th:href="@{/bookings}">Đơn đặt phòng</a>
-            <a th:href="@{/payments}">Lịch sử thanh toán</a>
+            <a sec:authorize="isAnonymous() or hasRole('USER')" th:href="@{/bookings}">Đơn đặt phòng</a>
+            <a sec:authorize="isAnonymous() or hasRole('USER')" th:href="@{/payments}">Lịch sử thanh toán</a>
             <a sec:authorize="isAnonymous()" th:href="@{/register}">Trở thành chủ nhà</a>
             <a sec:authorize="hasRole('USER')" th:href="@{/profile}">Trở thành chủ nhà</a>
         </div>

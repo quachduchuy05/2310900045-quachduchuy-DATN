@@ -84,6 +84,19 @@ class FeatureTests {
         return userRepository.findByEmail(email).orElseThrow();
     }
 
+    /** Một khách khác (không phải chủ đơn), tạo nếu chưa có. */
+    private RequestPostProcessor otherGuest() {
+        if (userRepository.findByEmail("khach.khac@staygo.vn").isEmpty()) {
+            User u = new User();
+            u.setEmail("khach.khac@staygo.vn");
+            u.setFullName("Khách khác");
+            u.setPassword(passwordEncoder.encode("123456"));
+            u.setRole(Role.USER);
+            userRepository.save(u);
+        }
+        return user("khach.khac@staygo.vn").roles("USER");
+    }
+
     private Booking book(int fromDay, int toDay) {
         BookingForm f = new BookingForm();
         f.setRoomId(room.getId());
@@ -110,8 +123,10 @@ class FeatureTests {
 
         mvc.perform(get("/bookings/" + b.getId()).with(guest()))
                 .andExpect(content().string(containsString("Gửi đánh giá")));
-        mvc.perform(post(reviewUrl).with(host()).with(csrf()).param("rating", "1"))
+        mvc.perform(post(reviewUrl).with(otherGuest()).with(csrf()).param("rating", "1"))
                 .andExpect(status().isBadRequest()); // không phải đơn của mình
+        mvc.perform(post(reviewUrl).with(host()).with(csrf()).param("rating", "1"))
+                .andExpect(status().isForbidden());
         mvc.perform(post(reviewUrl).with(guest()).with(csrf()).param("rating", "9"))
                 .andExpect(flash().attributeExists("error"));
         mvc.perform(post(reviewUrl).with(guest()).with(csrf()).param("rating", "4").param("comment", "Phòng sạch"))
@@ -320,8 +335,8 @@ class FeatureTests {
         mvc.perform(get("/admin/payments").with(admin()))
                 .andExpect(status().isOk()).andExpect(content().string(containsString(txnRef)));
         // người khác không thấy giao dịch này trong lịch sử của họ
-        mvc.perform(get("/payments").with(host()))
-                .andExpect(model().attribute("payments", org.hamcrest.Matchers.empty()));
+        // chủ nhà không có khu vực thanh toán của khách
+        mvc.perform(get("/payments").with(host())).andExpect(status().isForbidden());
         mvc.perform(get("/payments").with(guest()).param("status", "SUCCESS"))
                 .andExpect(model().attribute("payments", org.hamcrest.Matchers.empty()))
                 .andExpect(model().attribute("totalCount", 1));

@@ -126,7 +126,7 @@ class WebTests {
         mvc.perform(get(url).with(guest())).andExpect(status().isOk());
         mvc.perform(post("/payment/demo-gateway").with(host()).with(csrf())
                         .param("txnRef", txnRef).param("success", "true"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isForbidden());
     }
 
     @Test
