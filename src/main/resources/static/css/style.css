@@ -127,7 +127,7 @@ main { flex: 1 0 auto; }
 .form-narrow { max-width: 460px; margin: 24px auto; }
 .form-medium { max-width: 720px; margin-left: auto; margin-right: auto; }
 label { display: block; margin-bottom: 18px; font-weight: 600; font-size: .86rem; color: var(--ink); }
-input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=url], input[type=file], select, textarea {
+input[type=text], input[type=search], input[type=email], input[type=password], input[type=number], input[type=date], input[type=url], input[type=file], select, textarea {
   width: 100%; min-height: 48px; padding: 11px 15px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--white); color: var(--ink); font: 400 .95rem var(--sans); transition: border-color .15s, box-shadow .15s;
 }
 label input, label select, label textarea { margin-top: 7px; }

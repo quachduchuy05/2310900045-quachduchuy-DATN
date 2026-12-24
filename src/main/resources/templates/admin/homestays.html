@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/admin :: head('Homestay')}"></head>
+<body>
+<aside th:replace="~{fragments/admin :: sidebar('homestays')}"></aside>
+<main class="adm-main">
+    <div th:replace="~{fragments/admin :: pagehead('Homestay', 'Xem trạng thái bài đăng, ẩn hoặc hiện homestay')}"></div>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <form class="adm-filter" th:action="@{/admin/homestays}" method="get">
+        <input type="search" name="q" th:value="${q}" placeholder="Tìm theo tên, thành phố, địa chỉ, chủ nhà" aria-label="Từ khóa">
+        <select name="state" aria-label="Trạng thái">
+            <option value="">Mọi trạng thái</option>
+            <option value="visible" th:selected="${state == 'visible'}">Đang hiển thị</option>
+            <option value="pending" th:selected="${state == 'pending'}">Chờ duyệt</option>
+            <option value="rejected" th:selected="${state == 'rejected'}">Bị từ chối</option>
+            <option value="hidden" th:selected="${state == 'hidden'}">Đã ẩn</option>
+        </select>
+        <button type="submit" class="btn btn-sm">Lọc</button>
+        <a class="reset" th:if="${!#strings.isEmpty(q) or !#strings.isEmpty(state)}" th:href="@{/admin/homestays}">Xóa lọc</a>
+    </form>
+    <p class="adm-result">Hiển thị <b th:text="${#lists.size(homestays)}">0</b> / <span th:text="${total}">0</span> homestay</p>
+
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>ID</th><th>Tên</th><th>Thành phố</th><th>Chủ nhà</th><th>Trạng thái</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="h : ${homestays}">
+                <td th:text="${h.id}">1</td>
+                <td><a th:href="@{/homestays/{id}(id=${h.id})}" th:text="${h.name}">Tên</a></td>
+                <td th:text="${h.city}">Thành phố</td>
+                <td th:text="${h.host.fullName}">Chủ</td>
+                <td>
+                    <span class="badge badge-pending" th:if="${h.pendingApproval}">Chờ duyệt</span>
+                    <span class="badge badge-cancelled" th:if="${h.rejected}">Bị từ chối</span>
+                    <th:block th:if="${h.approved}">
+                        <span class="badge badge-paid" th:if="${h.open}">Hiển thị</span>
+                        <span class="badge badge-pending" th:if="${h.active and !h.open}">Chủ nhà không hoạt động</span>
+                        <span class="badge badge-cancelled" th:unless="${h.active}">Đã ẩn</span>
+                    </th:block>
+                </td>
+                <td>
+                    <form th:if="${h.approved}" th:action="@{/admin/homestays/{id}/toggle(id=${h.id})}" method="post">
+                        <button type="submit" class="btn btn-sm btn-outline" th:text="${h.active} ? 'Ẩn' : 'Hiện'">Ẩn</button>
+                    </form>
+                </td>
+            </tr>
+            <tr class="adm-empty-row" th:if="${#lists.isEmpty(homestays)}"><td colspan="6">Không có homestay nào khớp.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

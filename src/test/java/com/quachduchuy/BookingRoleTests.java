@@ -154,6 +154,35 @@ class BookingRoleTests {
     }
 
     @Test
+    void adminPagesShareConsoleLayoutAndFiltersWork() throws Exception {
+        for (String page : new String[]{"/admin", "/admin/users", "/admin/homestays", "/admin/bookings", "/admin/payments"}) {
+            mvc.perform(get(page).with(admin()))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("adm-side")))
+                    .andExpect(content().string(containsString("/admin/users")))
+                    // khung quản trị không dùng thanh điều hướng của khách
+                    .andExpect(content().string(not(containsString("Đơn của tôi"))))
+                    .andExpect(content().string(not(containsString("class=\"topbar\""))));
+            mvc.perform(get(page).with(guest())).andExpect(status().isForbidden());
+            mvc.perform(get(page).with(host())).andExpect(status().isForbidden());
+        }
+        // lọc người dùng theo từ khóa và vai trò
+        mvc.perform(get("/admin/users").with(admin()).param("q", "admin@staygo"))
+                .andExpect(content().string(containsString("admin@staygo.vn")))
+                .andExpect(content().string(not(containsString("user@staygo.vn"))));
+        mvc.perform(get("/admin/users").with(admin()).param("role", "HOST"))
+                .andExpect(content().string(containsString("host@staygo.vn")))
+                .andExpect(content().string(not(containsString("user@staygo.vn"))));
+        mvc.perform(get("/admin/users").with(admin()).param("q", "khong-ton-tai-xyz"))
+                .andExpect(content().string(containsString("Không có tài khoản nào khớp")));
+        // lọc homestay và đơn
+        mvc.perform(get("/admin/homestays").with(admin()).param("state", "pending"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/admin/bookings").with(admin()).param("status", "PAID").param("q", "#999999"))
+                .andExpect(content().string(containsString("Không có đơn nào khớp")));
+    }
+
+    @Test
     void adminHasNoHostArea() throws Exception {
         for (String page : new String[]{"/host", "/host/payments", "/host/homestays/new"}) {
             mvc.perform(get(page).with(admin())).andExpect(status().isForbidden());

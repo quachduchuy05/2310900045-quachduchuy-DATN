@@ -97,7 +97,10 @@ class WebTests {
                 "/host/rooms/" + roomId + "/edit"}) {
             mvc.perform(get(url).with(host())).andExpect(status().isOk());
         }
-        mvc.perform(get("/admin").with(admin()))
+        for (String url : new String[]{"/admin", "/admin/users", "/admin/homestays", "/admin/payments"}) {
+            mvc.perform(get(url).with(admin())).andExpect(status().isOk());
+        }
+        mvc.perform(get("/admin/bookings").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("value=\"CANCELLED\"")));
     }

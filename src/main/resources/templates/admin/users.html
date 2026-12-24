@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/admin :: head('Người dùng')}"></head>
+<body>
+<aside th:replace="~{fragments/admin :: sidebar('users')}"></aside>
+<main class="adm-main">
+    <div th:replace="~{fragments/admin :: pagehead('Người dùng', 'Tìm tài khoản, đổi vai trò, khóa hoặc mở khóa')}"></div>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <form class="adm-filter" th:action="@{/admin/users}" method="get">
+        <input type="search" name="q" th:value="${q}" placeholder="Tìm theo tên, email, số điện thoại" aria-label="Từ khóa">
+        <select name="role" aria-label="Vai trò">
+            <option value="">Mọi vai trò</option>
+            <option th:each="r : ${roles}" th:value="${r}" th:text="${r}" th:selected="${r == role}"></option>
+        </select>
+        <button type="submit" class="btn btn-sm">Lọc</button>
+        <a class="reset" th:if="${q != null or role != null}" th:href="@{/admin/users}">Xóa lọc</a>
+    </form>
+    <p class="adm-result">Hiển thị <b th:text="${#lists.size(users)}">0</b> / <span th:text="${total}">0</span> tài khoản</p>
+
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>ID</th><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="u : ${users}">
+                <td th:text="${u.id}">1</td>
+                <td th:text="${u.fullName}">Tên</td>
+                <td><span th:text="${u.email}">email</span><br><span class="muted small" th:text="${u.phone}"></span></td>
+                <td>
+                    <form th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post" style="display:flex;gap:6px">
+                        <select name="role" style="width:auto" aria-label="Vai trò">
+                            <option th:each="r : ${roles}" th:value="${r}" th:text="${r}" th:selected="${r == u.role}"></option>
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-outline">Đổi</button>
+                    </form>
+                </td>
+                <td>
+                    <span class="badge badge-paid" th:if="${u.enabled}">Hoạt động</span>
+                    <span class="badge badge-cancelled" th:unless="${u.enabled}">Đã khóa</span>
+                </td>
+                <td>
+                    <form th:if="${u.role.name() != 'ADMIN'}" th:action="@{/admin/users/{id}/toggle(id=${u.id})}" method="post">
+                        <button type="submit" class="btn btn-sm" th:classappend="${u.enabled} ? 'btn-danger'"
+                                th:text="${u.enabled} ? 'Khóa' : 'Mở khóa'">Khóa</button>
+                    </form>
+                </td>
+            </tr>
+            <tr class="adm-empty-row" th:if="${#lists.isEmpty(users)}"><td colspan="6">Không có tài khoản nào khớp.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

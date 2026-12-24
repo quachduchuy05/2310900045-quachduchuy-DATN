@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/admin :: head('Đơn đặt phòng')}"></head>
+<body>
+<aside th:replace="~{fragments/admin :: sidebar('bookings')}"></aside>
+<main class="adm-main">
+    <div th:replace="~{fragments/admin :: pagehead('Đơn đặt phòng', 'Theo dõi và cập nhật trạng thái các đơn')}"></div>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <form class="adm-filter" th:action="@{/admin/bookings}" method="get">
+        <input type="search" name="q" th:value="${q}" placeholder="Tìm theo mã đơn, khách, homestay, phòng" aria-label="Từ khóa">
+        <select name="status" aria-label="Trạng thái đơn">
+            <option value="">Mọi trạng thái</option>
+            <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}" th:selected="${s == status}"></option>
+        </select>
+        <button type="submit" class="btn btn-sm">Lọc</button>
+        <a class="reset" th:if="${!#strings.isEmpty(q) or status != null}" th:href="@{/admin/bookings}">Xóa lọc</a>
+    </form>
+    <p class="adm-result">Hiển thị <b th:text="${#lists.size(bookings)}">0</b> / <span th:text="${total}">0</span> đơn</p>
+
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Mã</th><th>Khách</th><th>Homestay / Phòng</th><th>Ngày ở</th><th>Tiền</th><th>Trạng thái</th><th>Cập nhật</th></tr></thead>
+            <tbody>
+            <tr th:each="b : ${bookings}">
+                <td th:text="'#' + ${b.id}">#1</td>
+                <td th:text="${b.user.fullName}">Khách</td>
+                <td><span th:text="${b.room.homestay.name}"></span><br><span class="muted" th:text="${b.room.name}"></span></td>
+                <td>
+                    <span th:text="${#temporals.format(b.checkIn, 'dd/MM/yyyy')}"></span> →
+                    <span th:text="${#temporals.format(b.checkOut, 'dd/MM/yyyy')}"></span>
+                </td>
+                <td><span th:text="${#numbers.formatDecimal(b.totalPrice, 0, 'POINT', 0, 'COMMA')}"></span>đ</td>
+                <td>
+                    <span th:replace="~{fragments/layout :: bookingStatus(${b.status})}"></span>
+                    <div class="muted" style="font-size:.8rem" th:if="${!#strings.isEmpty(b.note)}" th:text="${b.note}"></div>
+                    <div th:replace="~{fragments/layout :: refundBadges(${b.refunds})}"></div>
+                </td>
+                <td>
+                    <span class="muted small" th:if="${b.awaitingTransferCheck}">Chờ xác nhận chuyển khoản</span>
+                    <form th:if="${(b.status.name() == 'PENDING' or b.status.name() == 'PAID') and !b.awaitingTransferCheck}"
+                          th:action="@{/admin/bookings/{id}/status(id=${b.id})}" method="post" style="display:flex;gap:6px">
+                        <select name="status" style="width:auto" aria-label="Trạng thái mới">
+                            <option th:each="s : ${statuses}" th:if="${b.status.canChangeTo(s)}"
+                                    th:value="${s}" th:text="${s}"></option>
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-outline">Lưu</button>
+                    </form>
+                </td>
+            </tr>
+            <tr class="adm-empty-row" th:if="${#lists.isEmpty(bookings)}"><td colspan="7">Không có đơn nào khớp.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

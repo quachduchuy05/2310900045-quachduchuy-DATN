@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<!-- Khung giao diện khu quản trị: head, thanh bên, thanh trên -->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' | Quản trị Staygo'">Quản trị Staygo</title>
+    <link rel="icon" th:href="@{/images/logo.svg}" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;display=swap">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+</head>
+<body>
+
+<!-- Thanh bên: active = overview | users | homestays | bookings | payments -->
+<aside class="adm-side" th:fragment="sidebar(active)">
+    <svg th:replace="~{fragments/layout :: icons}"></svg>
+    <a class="adm-brand" th:href="@{/admin}">
+        <img th:src="@{/images/logo.svg}" alt="" width="34" height="34">
+        <span>Staygo<small>Quản trị</small></span>
+    </a>
+    <input type="checkbox" id="admNav" class="adm-toggle">
+    <label for="admNav" class="adm-burger" aria-label="Mở menu">☰</label>
+    <nav class="adm-nav">
+        <a th:href="@{/admin}" th:classappend="${active == 'overview'} ? 'on'">
+            <svg class="ic"><use href="#i-list"/></svg>Tổng quan
+            <span class="adm-count" th:if="${queueCount != null and queueCount > 0}" th:text="${queueCount}">3</span>
+        </a>
+        <a th:href="@{/admin/users}" th:classappend="${active == 'users'} ? 'on'">
+            <svg class="ic"><use href="#i-users"/></svg>Người dùng</a>
+        <a th:href="@{/admin/homestays}" th:classappend="${active == 'homestays'} ? 'on'">
+            <svg class="ic"><use href="#i-home"/></svg>Homestay</a>
+        <a th:href="@{/admin/bookings}" th:classappend="${active == 'bookings'} ? 'on'">
+            <svg class="ic"><use href="#i-calendar"/></svg>Đơn đặt phòng</a>
+        <a th:href="@{/admin/payments}" th:classappend="${active == 'payments'} ? 'on'">
+            <svg class="ic"><use href="#i-wallet"/></svg>Giao dịch</a>
+    </nav>
+    <div class="adm-user">
+        <div class="adm-who">
+            <span class="avatar" th:text="${#strings.toUpperCase(#strings.substring(#authentication.name, 0, 1))}">A</span>
+            <span class="adm-mail" th:text="${#authentication.name}">admin</span>
+        </div>
+        <form th:action="@{/logout}" method="post">
+            <button type="submit"><svg class="ic"><use href="#i-logout"/></svg>Đăng xuất</button>
+        </form>
+    </div>
+</aside>
+
+<!-- Đầu trang nội dung -->
+<div class="adm-head" th:fragment="pagehead(title, subtitle)">
+    <div>
+        <h1 th:text="${title}">Tiêu đề</h1>
+        <p class="muted" th:if="${subtitle != null}" th:text="${subtitle}">Mô tả</p>
+    </div>
+    <div class="adm-date muted small" th:text="${#temporals.format(#temporals.createNow(), 'dd/MM/yyyy')}">01/01/2026</div>
+</div>
+</body>
+</html>

@@ -152,7 +152,7 @@ class HostApprovalTests {
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> paymentService.createPaymentUrl(find("user@staygo.vn"), waiting.getId(), "1.1.1.1"))
                 .isInstanceOf(BusinessException.class);
-        mvc.perform(get("/admin").with(admin()))
+        mvc.perform(get("/admin/homestays").with(admin()))
                 .andExpect(content().string(containsString("Chủ nhà không hoạt động")));
     }
 
