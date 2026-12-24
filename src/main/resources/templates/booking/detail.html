@@ -33,6 +33,8 @@
                     <b th:text="${#temporals.format(booking.transferReportedAt, 'HH:mm dd/MM/yyyy')}"></b>.
                     Đơn đang chờ quản trị viên xác nhận tiền về, phòng vẫn được giữ cho bạn.
                     Trang này tự cập nhật khi đơn được xác nhận.
+                    Nếu sau <b th:text="${transferReviewHours}">24</b> giờ vẫn chưa xác nhận được tiền,
+                    đơn sẽ tự hủy để nhả phòng. Khi đó hãy liên hệ chủ nhà hoặc quản trị viên.
                 </div>
                 <th:block th:if="${booking.status.name() == 'PENDING' and !booking.awaitingTransferCheck}">
                     <div class="alert alert-info">

@@ -104,6 +104,7 @@ public class BookingController {
         model.addAttribute("booking", booking);
         model.addAttribute("payments", paymentService.historyOfBooking(booking));
         model.addAttribute("qrEnabled", vietQrSettings.isEnabled());
+        model.addAttribute("transferReviewHours", paymentService.getTransferReviewHours());
         model.addAttribute("deadline", bookingService.paymentDeadline(booking));
         model.addAttribute("secondsLeft", bookingService.secondsLeftToPay(booking));
         model.addAttribute("hasReceipt", hasReceipt(booking, paymentService.historyOfBooking(booking)));

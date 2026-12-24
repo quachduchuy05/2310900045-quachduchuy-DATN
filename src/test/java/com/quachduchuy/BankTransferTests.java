@@ -160,6 +160,48 @@ class BankTransferTests {
     }
 
     @Test
+    void reportedTransferNobodyConfirmsIsCancelledAfterReviewWindow() throws Exception {
+        Payment payment = report();
+
+        // mới báo 1 giờ: vẫn giữ
+        Booking recent = reload();
+        recent.setTransferReportedAt(LocalDateTime.now().minusHours(1));
+        bookingRepository.save(recent);
+        assertThat(paymentService.cancelUnconfirmedTransfers()).isZero();
+        assertThat(reload().getStatus()).isEqualTo(BookingStatus.PENDING);
+
+        // báo quá 24 giờ mà chưa ai xác nhận: hủy đơn, nhả phòng, đóng giao dịch chờ
+        Booking stale = reload();
+        stale.setTransferReportedAt(LocalDateTime.now().minusHours(25));
+        bookingRepository.save(stale);
+        assertThat(paymentService.cancelUnconfirmedTransfers()).isEqualTo(1);
+        assertThat(reload().getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(reload().getNote()).contains("quá 24 giờ");
+        assertThat(paymentRepository.findById(payment.getId()).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.FAILED);
+
+        // chạy lại không hủy thêm; đơn đã hủy thì khách đặt lại được đúng ngày đó
+        assertThat(paymentService.cancelUnconfirmedTransfers()).isZero();
+        BookingForm again = new BookingForm();
+        again.setRoomId(booking.getRoom().getId());
+        again.setCheckIn(booking.getCheckIn());
+        again.setCheckOut(booking.getCheckOut());
+        assertThat(bookingService.createBooking(find("user@staygo.vn"), again).getId()).isNotNull();
+    }
+
+    @Test
+    void confirmedTransferIsNeverCancelledByReviewWindow() throws Exception {
+        Payment payment = report();
+        paymentService.resolveTransfer(payment.getId(), true);
+        Booking paid = reload();
+        paid.setTransferReportedAt(LocalDateTime.now().minusHours(48));
+        bookingRepository.save(paid);
+
+        assertThat(paymentService.cancelUnconfirmedTransfers()).isZero();
+        assertThat(reload().getStatus()).isEqualTo(BookingStatus.PAID);
+    }
+
+    @Test
     void onlyAdminConfirmsAndOnlyOnce() throws Exception {
         Payment payment = report();
         String url = "/admin/transfers/" + payment.getId() + "/confirm";

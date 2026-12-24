@@ -74,6 +74,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<Booking> findByStatusAndCreatedAtBeforeAndTransferReportedAtIsNull(BookingStatus status, LocalDateTime before);
 
+    /** Đơn PENDING mà khách báo chuyển khoản trước thời điểm "before" (đã chờ xác nhận quá lâu). */
+    List<Booking> findByStatusAndTransferReportedAtBefore(BookingStatus status, LocalDateTime before);
+
     /** Đơn có ngày trả phòng trước "date". */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<Booking> findByStatusAndCheckOutBefore(BookingStatus status, LocalDate date);

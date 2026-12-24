@@ -5,9 +5,12 @@ import com.quachduchuy.dto.SepayTransaction;
 import com.quachduchuy.entity.*;
 import com.quachduchuy.exception.BusinessException;
 import com.quachduchuy.exception.PaymentException;
+import com.quachduchuy.repository.BookingRepository;
 import com.quachduchuy.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,10 +34,15 @@ public class PaymentService {
     private static final Set<String> DEMO_FAILURES = Set.of("24", "51", "13");
 
     private final PaymentRepository paymentRepository;
+    private final BookingRepository bookingRepository;
     private final BookingService bookingService;
     private final VnPayService vnPayService;
     private final VietQrSettings vietQrSettings;
     private final RefundService refundService;
+
+    /** Số giờ để Admin xác nhận tiền chuyển khoản trước khi đơn tự hủy. */
+    @Value("${booking.transfer-review-hours:24}")
+    private int transferReviewHours;
 
     /**
      * Tạo bản ghi Payment và trả về URL để chuyển khách đi thanh toán.
@@ -204,6 +212,43 @@ public class PaymentService {
         payment.setBankCode(vietQrSettings.isDemo() ? "DEMO" : "QR " + vietQrSettings.getBank());
         payment.setTxnRef("QR_" + booking.getId() + "_" + System.currentTimeMillis());
         paymentRepository.save(payment);
+    }
+
+    /** Số giờ Admin có để xác nhận tiền; quá hạn thì đơn tự hủy và nhả phòng. */
+    public int getTransferReviewHours() {
+        return transferReviewHours;
+    }
+
+    /**
+     * Đơn đã báo chuyển khoản không bị hủy theo hạn 15 phút, nên nếu không ai xác nhận thì phòng bị giữ mãi.
+     * Quá {@code booking.transfer-review-hours} giờ chưa xác nhận thì hủy đơn và đóng giao dịch chờ.
+     * Nếu tiền về muộn qua SePay, handleBankTransfer sẽ khôi phục đơn (còn trống phòng) hoặc tạo khoản hoàn.
+     *
+     * @return số đơn đã hủy
+     */
+    @Scheduled(fixedRate = 600_000)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public int cancelUnconfirmedTransfers() {
+        LocalDateTime cutoff = LocalDateTime.now().minusHours(transferReviewHours);
+        int cancelled = 0;
+        for (Booking stale : bookingRepository.findByStatusAndTransferReportedAtBefore(BookingStatus.PENDING, cutoff)) {
+            // Khóa lại và kiểm tra lần nữa: Admin hoặc SePay có thể vừa xác nhận đơn này
+            Booking booking = bookingService.lockBooking(stale.getId());
+            if (!booking.isAwaitingTransferCheck() || !booking.getTransferReportedAt().isBefore(cutoff)) {
+                continue;
+            }
+            booking.setStatus(BookingStatus.CANCELLED);
+            booking.setNote(bookingService.appendNote(booking.getNote(),
+                    "Tự hủy: quá " + transferReviewHours + " giờ chưa xác nhận được tiền chuyển khoản"));
+            for (Payment p : paymentRepository.findByBookingAndMethodAndStatus(booking, METHOD_QR, PaymentStatus.PENDING)) {
+                p.setStatus(PaymentStatus.FAILED);
+            }
+            cancelled++;
+        }
+        if (cancelled > 0) {
+            log.info("Đã tự hủy {} đơn báo chuyển khoản quá {} giờ chưa được xác nhận", cancelled, transferReviewHours);
+        }
+        return cancelled;
     }
 
     private void checkCanTransfer(Booking booking) {

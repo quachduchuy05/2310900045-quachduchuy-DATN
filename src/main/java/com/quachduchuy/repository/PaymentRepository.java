@@ -46,6 +46,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     List<Payment> findByBookingOrderByCreatedAtDesc(Booking booking);
 
+    List<Payment> findByBookingAndMethodAndStatus(Booking booking, String method, PaymentStatus status);
+
     /** Khóa giao dịch khi xử lý kết quả: Return URL và IPN có thể đến cùng lúc. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Payment p WHERE p.txnRef = :txnRef")
